@@ -184,7 +184,7 @@ Windows 不允许程序自己把自己设为默认打开方式。使用 `-Associ
 
 ### 部署
 
-镜像发布在 GitHub Container Registry：`ghcr.io/liu-bot24/mdview-web`，有 x86-64 和 ARM64 两种架构。标签是版本号（`1.0.0`），`latest` 指向最新版本。用 Docker Compose 部署：
+镜像发布在 GitHub Container Registry：`ghcr.io/liu-bot24/mdview-web`，有 x86-64 和 ARM64 两种架构。标签是版本号（`2.0.0`），`latest` 指向最新版本。用 Docker Compose 部署：
 
 1. 把 [`packages/web/compose.example.yaml`](packages/web/compose.example.yaml) 保存为 `compose.yaml`，把其中的 `<…>` 换成自己的值：要映射的目录见下面第一张表，环境变量见第二张表。NAS 的容器界面如果是粘贴一段 Compose 配置，就粘贴改好的内容。
 2. 在 `compose.yaml` 所在的文件夹里运行：
@@ -202,7 +202,7 @@ Windows 不允许程序自己把自己设为默认打开方式。使用 `-Associ
 在 `git clone` 下来的仓库里，把示例保存为 `packages/web/compose.yaml`（不纳入版本库），去掉 `build:` 那三行的注释，在 `packages/web` 里运行 `docker compose up -d --build`：先从源码构建镜像，再启动容器。不用 Compose 时，在仓库根目录构建：
 
 ```bash
-docker build -f packages/web/Dockerfile -t mdview-web:1.0.0 .
+docker build -f packages/web/Dockerfile -t mdview-web:2.0.0 .
 ```
 
 基础镜像是官方 Node 镜像（`node:22-bookworm-slim`），默认从 AWS ECR Public 上的 Docker 官方镜像拉取。要改从 Docker Hub 拉取，在 `docker build` 后面加上 `--build-arg NODE_IMAGE=node:22-bookworm-slim`；用 Compose 时，在 `build:` 下面加上 `args: { NODE_IMAGE: node:22-bookworm-slim }`。Intel 核显硬件转码只在 x86-64 镜像里有，ARM64 镜像用软件转码。
@@ -227,7 +227,7 @@ docker build -f packages/web/Dockerfile -t mdview-web:1.0.0 .
 | 环境变量 | 默认值 | 含义 |
 | --- | --- | --- |
 | `MDV_AUTH` | `off` | `on` 时需要密码才能访问。没有设置 `MDV_PASSWORD_HASH` 时，日志里会打印一次性设置码，第一次访问时用它设置密码 |
-| `MDV_PASSWORD_HASH` | 无 | 密码的 scrypt 哈希。用 `docker run --rm -i ghcr.io/liu-bot24/mdview-web:1.0.0 node packages/web/src/server/hash-password.js` 生成（从标准输入读入密码） |
+| `MDV_PASSWORD_HASH` | 无 | 密码的 scrypt 哈希。用 `docker run --rm -i ghcr.io/liu-bot24/mdview-web:2.0.0 node packages/web/src/server/hash-password.js` 生成（从标准输入读入密码） |
 | `MDV_PUBLIC_URL` | 无 | 通过反向代理或隧道以 https 访问时填写对外地址，登录 Cookie 会加上 Secure |
 | `MDV_TRUSTED_PROXY` | 无 | 反向代理的地址；只有来自它的请求才读取 `X-Forwarded-For` |
 | `MDV_WRITABLE_ROOTS` | 无 | 允许覆盖原文件的根，逗号分隔；对应目录还必须以读写方式映射 |
