@@ -1,5 +1,9 @@
 // Bidirectional encoding between native file paths (Windows drive, UNC, POSIX)
 // and same-origin /@file or /@read URLs.
+//
+// Windows paths may use either separator. On a POSIX system ({ posix: true }) only '/'
+// separates: '\' is an ordinary file-name character there, and a first segment named
+// "@unc" or "D:" is just a directory name.
 
 const DRIVE_RE = /^[a-zA-Z]:$/;
 
@@ -19,8 +23,16 @@ function safeDec(seg) {
  * Encode a native local path into a route path under `prefix` (e.g. '/@file' or '/@read').
  * Returns null for non-absolute or invalid paths.
  */
-export function encodeLocalRoute(prefix, nativePath) {
+export function encodeLocalRoute(prefix, nativePath, { posix = false } = {}) {
   if (typeof nativePath !== 'string' || !nativePath) return null;
+
+  if (posix) {
+    if (!nativePath.startsWith('/')) return null;
+    const segs = nativePath.slice(1).split('/');
+    if (segs.includes('..')) return null;
+    return `${prefix}/${segs.map(encSeg).join('/')}`;
+  }
+
   const norm = nativePath.replace(/\\/g, '/');
 
   // UNC path: \\host\share\... or //host/share/...
@@ -53,19 +65,21 @@ export function encodeLocalRoute(prefix, nativePath) {
 
 /**
  * Decode a `/@file/...` or `/@read/...` route pathname back to a native path.
- * Rejects any segment equal to `..` or malformed percent-encoding.
+ * Rejects any segment equal to `..`, a decoded separator inside a segment, or malformed
+ * percent-encoding.
  */
-export function decodeLocalRoute(prefix, pathname) {
+export function decodeLocalRoute(prefix, pathname, { posix = false } = {}) {
   const lead = prefix + '/';
   if (typeof pathname !== 'string' || !pathname.startsWith(lead)) return null;
   const rawSegs = pathname.slice(lead.length).split('/');
   const segs = [];
   for (const raw of rawSegs) {
     const d = safeDec(raw);
-    if (d === null || d === '..') return null;
+    if (d === null || d === '..' || d.includes('/') || (!posix && d.includes('\\'))) return null;
     segs.push(d);
   }
   if (!segs.length) return null;
+  if (posix) return '/' + segs.join('/');
 
   if (segs[0] === '@unc') {
     if (segs.length < 3 || !segs[1] || !segs[2]) return null;

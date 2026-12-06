@@ -146,6 +146,102 @@ fn open_folder_dialog_and_deliver(app: &AppHandle<Wry>) {
     });
 }
 
+/// Runs a menu bar command, whether it came from a click or from a shortcut the page forwarded.
+fn dispatch_menu_id(h: &AppHandle<Wry>, id: &str) {
+    if let Some(cmd) = id.strip_prefix("cmd:") {
+        send_menu(h, cmd, None);
+        return;
+    }
+    if let Some(edit_cmd) = id.strip_prefix("edit:") {
+        if let Some(win) = h.get_webview_window("main") {
+            let _ = win.eval(&format!(
+                "window.mdv && window.mdv.editNative({})",
+                serde_json::to_string(edit_cmd).unwrap_or_default()
+            ));
+        }
+        return;
+    }
+    if let Some(ref_val) = id.strip_prefix("ref:") {
+        send_menu(h, "set-ref-click", Some(json!(ref_val)));
+        return;
+    }
+    if let Some(t_val) = id.strip_prefix("theme:") {
+        let ctx = h.state::<AppCtx>();
+        ctx.store.patch(&json!({ "settings": { "theme": t_val } }));
+        if let Some(win) = h.get_webview_window("main") {
+            window::apply_theme(&win, t_val);
+        }
+        rebuild_menu(h, &ctx.store);
+        return;
+    }
+    if let Some(idx_str) = id.strip_prefix("recent:") {
+        if let Ok(idx) = idx_str.parse::<usize>() {
+            let ctx = h.state::<AppCtx>();
+            let list = ctx.store.recent();
+            if let Some(p) = list.get(idx) {
+                deliver_parsed(
+                    h,
+                    &ctx,
+                    ParsedArgs {
+                        targets: vec![Target {
+                            path: p.clone(),
+                            anchor: String::new(),
+                            missing: None,
+                        }],
+                        folder: None,
+                        new_tab: false,
+                        selftest: None,
+                    },
+                );
+            }
+        }
+        return;
+    }
+    match id {
+        "action:open-file" => open_file_dialog_and_deliver(h),
+        "action:open-folder" => open_folder_dialog_and_deliver(h),
+        "action:clear-recent" => {
+            let ctx = h.state::<AppCtx>();
+            ctx.store.patch(&json!({ "recent": [] }));
+            rebuild_menu(h, &ctx.store);
+            send_menu(h, "recent-changed", None);
+        }
+        "action:quit" => {
+            if let Some(win) = h.get_webview_window("main") {
+                let _ = win.close();
+            }
+        }
+        "action:fullscreen" => {
+            if let Some(win) = h.get_webview_window("main") {
+                let fs = win.is_fullscreen().unwrap_or(false);
+                let _ = win.set_fullscreen(!fs);
+            }
+        }
+        "action:devtools" => {
+            if let Some(win) = h.get_webview_window("main") {
+                if win.is_devtools_open() {
+                    win.close_devtools();
+                } else {
+                    win.open_devtools();
+                }
+            }
+        }
+        "zoom:in" | "zoom:out" | "zoom:reset" => {
+            let dir = match id {
+                "zoom:in" => 1,
+                "zoom:out" => -1,
+                _ => 0,
+            };
+            let ctx = h.state::<AppCtx>();
+            if let Some(win) = h.get_webview_window("main") {
+                let z = window::step_zoom(&win, &ctx.store, dir);
+                send_menu(h, "zoom-changed", Some(json!(z)));
+            }
+        }
+        _ => {}
+    }
+}
+
 fn str_arg(args: &[Value], idx: usize) -> Option<&str> {
     args.get(idx).and_then(|v| v.as_str())
 }
@@ -379,6 +475,24 @@ async fn mdv(
             Ok(json!(idx))
         }
 
+        "menu:keys" => Ok(json!(menu::page_keys())),
+
+        // A menu shortcut the page did not handle (see menu::ACCELERATORS).
+        "menu:key" => {
+            let key = str_arg(&args, 0).unwrap_or("");
+            if std::env::var("MDV_LOG").is_ok() {
+                println!("menu-key {}", key);
+            }
+            match menu::id_for_page_key(key) {
+                Some(id) => {
+                    let h = app.clone();
+                    let _ = app.run_on_main_thread(move || dispatch_menu_id(&h, id));
+                    Ok(json!(true))
+                }
+                None => Ok(json!(false)),
+            }
+        }
+
         "menu:context" => {
             let items = args
                 .first()
@@ -460,7 +574,11 @@ pub fn run() {
     #[cfg(windows)]
     shell::set_app_user_model_id("local.mdview");
 
-    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    // args_os: a path that is not valid Unicode must not crash the launch.
+    let raw_args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     let cwd = std::env::current_dir()
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
@@ -499,17 +617,6 @@ pub fn run() {
                 }
             }));
 
-            if let Some(ref guard) = si_guard {
-                let h = app_handle.clone();
-                guard.start_listener(move |msg| {
-                    let parsed = parse_args(&msg.args, &msg.cwd, exists_any);
-                    let ctx = h.state::<AppCtx>();
-                    deliver_parsed(&h, &ctx, parsed);
-                    if let Some(win) = h.get_webview_window("main") {
-                        window::focus_window(&win);
-                    }
-                });
-            }
 
             let ctx = AppCtx {
                 store: store.clone(),
@@ -523,6 +630,18 @@ pub fn run() {
             };
             app.manage(ctx);
 
+            // Listen for later launches only now: the handler reads AppCtx, which must be managed.
+            if let Some(guard) = app.state::<AppCtx>()._single_instance.as_ref() {
+                let h = app_handle.clone();
+                guard.start_listener(move |msg| {
+                    let parsed = parse_args(&msg.args, &msg.cwd, exists_any);
+                    let ctx = h.state::<AppCtx>();
+                    deliver_parsed(&h, &ctx, parsed);
+                    if let Some(win) = h.get_webview_window("main") {
+                        window::focus_window(&win);
+                    }
+                });
+            }
             let url_path = if is_selftest {
                 "index.html?selftest=1"
             } else {
@@ -540,6 +659,14 @@ pub fn run() {
                 .min_inner_size(640.0, 400.0)
                 .visible(false)
                 .zoom_hotkeys_enabled(false)
+                // No browser shortcuts (Ctrl+R/F5 reloading the whole app, Ctrl+P, the browser's
+                // find bar): F5, Ctrl+F and the like are this app's menu commands.
+                .browser_accelerator_keys(false)
+                // The page titles itself after the active file ("● name - MD Viewer" when unsaved);
+                // show that in the title bar, taskbar and Alt+Tab as Electron does.
+                .on_document_title_changed(|w, title| {
+                    let _ = w.set_title(&title);
+                })
                 .theme(window::theme_from_str(&theme_str))
                 .on_navigation(|url| {
                     // Only allow our own bundled app origin.
@@ -573,98 +700,7 @@ pub fn run() {
                         }
                         return;
                     }
-                    if let Some(cmd) = id.strip_prefix("cmd:") {
-                        send_menu(&h, cmd, None);
-                        return;
-                    }
-                    if let Some(edit_cmd) = id.strip_prefix("edit:") {
-                        if let Some(win) = h.get_webview_window("main") {
-                            let _ = win.eval(&format!(
-                                "window.mdv && window.mdv.editNative({})",
-                                serde_json::to_string(edit_cmd).unwrap_or_default()
-                            ));
-                        }
-                        return;
-                    }
-                    if let Some(ref_val) = id.strip_prefix("ref:") {
-                        send_menu(&h, "set-ref-click", Some(json!(ref_val)));
-                        return;
-                    }
-                    if let Some(t_val) = id.strip_prefix("theme:") {
-                        let ctx = h.state::<AppCtx>();
-                        ctx.store.patch(&json!({ "settings": { "theme": t_val } }));
-                        if let Some(win) = h.get_webview_window("main") {
-                            window::apply_theme(&win, t_val);
-                        }
-                        rebuild_menu(&h, &ctx.store);
-                        return;
-                    }
-                    if let Some(idx_str) = id.strip_prefix("recent:") {
-                        if let Ok(idx) = idx_str.parse::<usize>() {
-                            let ctx = h.state::<AppCtx>();
-                            let list = ctx.store.recent();
-                            if let Some(p) = list.get(idx) {
-                                deliver_parsed(
-                                    &h,
-                                    &ctx,
-                                    ParsedArgs {
-                                        targets: vec![Target {
-                                            path: p.clone(),
-                                            anchor: String::new(),
-                                            missing: None,
-                                        }],
-                                        folder: None,
-                                        new_tab: false,
-                                        selftest: None,
-                                    },
-                                );
-                            }
-                        }
-                        return;
-                    }
-                    match id {
-                        "action:open-file" => open_file_dialog_and_deliver(&h),
-                        "action:open-folder" => open_folder_dialog_and_deliver(&h),
-                        "action:clear-recent" => {
-                            let ctx = h.state::<AppCtx>();
-                            ctx.store.patch(&json!({ "recent": [] }));
-                            rebuild_menu(&h, &ctx.store);
-                            send_menu(&h, "recent-changed", None);
-                        }
-                        "action:quit" => {
-                            if let Some(win) = h.get_webview_window("main") {
-                                let _ = win.close();
-                            }
-                        }
-                        "action:fullscreen" => {
-                            if let Some(win) = h.get_webview_window("main") {
-                                let fs = win.is_fullscreen().unwrap_or(false);
-                                let _ = win.set_fullscreen(!fs);
-                            }
-                        }
-                        "action:devtools" => {
-                            if let Some(win) = h.get_webview_window("main") {
-                                if win.is_devtools_open() {
-                                    win.close_devtools();
-                                } else {
-                                    win.open_devtools();
-                                }
-                            }
-                        }
-                        "zoom:in" | "zoom:out" | "zoom:reset" => {
-                            let dir = match id {
-                                "zoom:in" => 1,
-                                "zoom:out" => -1,
-                                _ => 0,
-                            };
-                            let ctx = h.state::<AppCtx>();
-                            if let Some(win) = h.get_webview_window("main") {
-                                let z = window::step_zoom(&win, &ctx.store, dir);
-                                send_menu(&h, "zoom-changed", Some(json!(z)));
-                            }
-                        }
-                        _ => {}
-                    }
+                    dispatch_menu_id(&h, id);
                 }
             });
 
@@ -735,6 +771,22 @@ pub fn run() {
             {
                 let ctx = app_handle.state::<AppCtx>();
                 deliver_parsed(&app_handle, &ctx, initial);
+            }
+
+            // The window stays hidden until the page reports ready. If the page never does (a
+            // script that fails to load), show it anyway: an invisible window would otherwise
+            // keep running and swallow every later launch.
+            {
+                let h = app_handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(10));
+                    let ready = *h.state::<AppCtx>().renderer_ready.lock().unwrap();
+                    if !ready {
+                        if let Some(win) = h.get_webview_window("main") {
+                            let _ = win.show();
+                        }
+                    }
+                });
             }
 
             #[cfg(feature = "selftest")]

@@ -8,6 +8,7 @@ createBridge({
   platform: 'win',
   resourceBase: 'http://mdvfile.localhost',
   nativeEditFallback: true,
+  forwardMenuKeys: true,
 });
 
 startApp({ selftest: () => import('../../../src/renderer/selftest.js') });

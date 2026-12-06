@@ -67,14 +67,26 @@ function safeDecode(s) {
   }
 }
 
-/** file: URL (or URL object) -> local path (Windows or POSIX). */
+/**
+ * Whether a host-less "file:///a/b" URL names a POSIX path. Only the macOS shell turns this on;
+ * Windows and the web edition keep reading such links as Windows paths, so a link written on
+ * another machine never lands on a same-named file of the web server's virtual roots.
+ */
+let posixFileUrls = false;
+export function setPosixFileUrls(on) {
+  posixFileUrls = !!on;
+}
+
+/** file: URL (or URL object) -> local path (Windows, or POSIX on macOS). */
 export function fileHrefToPath(href) {
   const u = typeof href === 'string' ? new URL(href) : href;
   const pathname = safeDecode(u.pathname);
   if (u.host) return '\\\\' + u.host + toWin(pathname);
-  // "/D:/a/b" -> "D:\a\b"; POSIX "/a/b" stays "/a/b"
+  // "/D:/a/b" -> "D:\a\b"
   if (/^\/[a-zA-Z]:/.test(pathname)) return toWin(pathname.slice(1));
-  return pathname;
+  // "file:////host/share/x" (empty host, UNC in the path) -> "\\host\share\x"
+  if (pathname.startsWith('//')) return toWin(pathname);
+  return posixFileUrls ? pathname : toWin(pathname);
 }
 
 /**

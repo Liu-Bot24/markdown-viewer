@@ -1076,15 +1076,23 @@ class App {
  * hooks around init; opts.selftest(): loads the desktop self-test module.
  */
 export async function startApp(opts = {}) {
-  applyPlatformUI();
-  const app = new App(opts);
-  window.__mdvApp = app;
+  let app = null;
   try {
+    applyPlatformUI();
+    app = new App(opts);
+    window.__mdvApp = app;
     if (opts.beforeInit) await opts.beforeInit(app);
     await app.init();
   } catch (e) {
     console.error(e);
     document.body.append(h('pre.fatal', null, String(e && e.stack)));
+    // Desktop shells keep the window hidden until the page reports ready. Show the error
+    // rather than leave an invisible window that later launches hand their files to.
+    try {
+      if (window.mdv && window.mdv.ready) await window.mdv.ready();
+    } catch {
+      /* the shell's own fallback shows the window */
+    }
   }
   return app;
 }

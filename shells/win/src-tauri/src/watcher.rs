@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 
 struct PendingEvent {
     orig_path: String,
-    kind: &'static str,
     at: Instant,
 }
 
@@ -151,12 +150,10 @@ fn handle_fs_event(
     cb: &Arc<dyn Fn(String, &'static str) + Send + Sync>,
     ev: Event,
 ) {
-    let kind_opt = match ev.kind {
-        EventKind::Modify(_) | EventKind::Create(_) => Some("change"),
-        EventKind::Remove(_) => Some("unlink"),
-        _ => None,
-    };
-    let Some(base_kind) = kind_opt else { return };
+    // Whether it was a change or a removal is decided when the events settle (see the flusher).
+    if !matches!(ev.kind, EventKind::Modify(_) | EventKind::Create(_) | EventKind::Remove(_)) {
+        return;
+    }
 
     let mut start_flusher = false;
     {
@@ -165,17 +162,10 @@ fn handle_fs_event(
         for p in &ev.paths {
             let k = key_of(p);
             if let Some(orig) = g.files.get(&k).map(|(_, o)| o.clone()) {
-                // Re-check existence on Remove events: atomic save often triggers remove+rename.
-                let actual_kind = if base_kind == "unlink" && p.exists() {
-                    "change"
-                } else {
-                    base_kind
-                };
                 g.pending.insert(
                     k,
                     PendingEvent {
                         orig_path: orig,
-                        kind: actual_kind,
                         at: now,
                     },
                 );
@@ -198,12 +188,13 @@ fn handle_fs_event(
                 let mut keep = HashMap::new();
                 for (k, pev) in g.pending.drain() {
                     if pev.at.elapsed() >= Duration::from_millis(120) {
-                        // Final check so an atomic swap that just finished reports "change".
-                        let final_kind = if pev.kind == "unlink" && Path::new(&pev.orig_path).exists()
-                        {
+                        // What counts is where the file stands once events settle: an atomic swap
+                        // that just finished is a "change"; a file renamed away (reported as a
+                        // modify of the old name) or deleted is gone.
+                        let final_kind = if Path::new(&pev.orig_path).exists() {
                             "change"
                         } else {
-                            pev.kind
+                            "unlink"
                         };
                         out.push((pev.orig_path, final_kind));
                     } else {
@@ -221,5 +212,44 @@ fn handle_fs_event(
                 cb(path, kind);
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    fn next(rx: &mpsc::Receiver<(String, &'static str)>) -> Option<(String, &'static str)> {
+        rx.recv_timeout(Duration::from_secs(3)).ok()
+    }
+
+    #[test]
+    fn rename_away_is_unlink_and_atomic_save_is_change() {
+        let dir = std::env::temp_dir().join(format!("mdv-watch-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("note.md");
+        std::fs::write(&file, "a").unwrap();
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
+        let w = FileWatchers::new(move |p, k| {
+            let _ = tx.lock().unwrap().send((p, k));
+        });
+        let fp = file.to_string_lossy().into_owned();
+        w.add(&fp);
+        std::thread::sleep(Duration::from_millis(200));
+
+        // Atomic save: write a temp file, then replace the original.
+        let tmp = dir.join("note.md.tmp");
+        std::fs::write(&tmp, "b").unwrap();
+        std::fs::rename(&tmp, &file).unwrap();
+        assert_eq!(next(&rx), Some((fp.clone(), "change")));
+
+        // Renamed away: the watched path no longer exists.
+        std::fs::rename(&file, dir.join("moved.md")).unwrap();
+        assert_eq!(next(&rx), Some((fp.clone(), "unlink")));
+
+        w.clear();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

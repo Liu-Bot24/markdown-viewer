@@ -25,11 +25,24 @@ final class WebBridge: NSObject, WKScriptMessageHandlerWithReply {
         super.init()
     }
 
+    /// The bundled app page (mdvapp://app/index.html), as opposed to a local-file route.
+    static func isAppEntry(_ url: URL?) -> Bool {
+        guard let url = url, url.scheme?.lowercased() == "mdvapp", url.host?.lowercased() == "app" else {
+            return false
+        }
+        return url.path == "/index.html" || url.path == "/" || url.path.isEmpty
+    }
+
     func userContentController(
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage,
         replyHandler: @escaping (Any?, String?) -> Void
     ) {
+        // Native commands come only from the app's own page in the main frame.
+        guard message.frameInfo.isMainFrame, Self.isAppEntry(message.frameInfo.request.url) else {
+            replyHandler(NSNull(), "untrusted sender")
+            return
+        }
         guard let body = message.body as? [String: Any],
               let ch = body["ch"] as? String else {
             replyHandler(NSNull(), "invalid message")

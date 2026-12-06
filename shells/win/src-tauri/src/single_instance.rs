@@ -65,8 +65,9 @@ pub fn acquire_or_forward(
             cwd: cwd.to_string(),
         };
         if let Ok(payload) = serde_json::to_vec(&msg) {
-            // Brief retry while primary creates/reconnects its pipe instance.
-            for _ in 0..30 {
+            // Retry while the primary starts up (several files opened at once launch together,
+            // and the first one only listens once its setup runs) or reconnects its pipe instance.
+            for _ in 0..200 {
                 if let Ok(mut f) = OpenOptions::new().write(true).open(&pipe_name) {
                     let _ = f.write_all(&payload);
                     let _ = f.flush();

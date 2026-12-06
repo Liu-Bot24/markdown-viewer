@@ -147,20 +147,20 @@ macOS 上的轻量级 Markdown 阅读器和编辑器，使用原生 Swift + AppK
 
 ```bash
 npm install
-npm run app              # 构建 dist/MD Viewer.app 与 dist/mdview
+npm run app:mac          # 在仓库根目录运行，构建 dist/MD Viewer.app 与 dist/mdview
 ```
 
 需要同时支持 Apple Silicon 与 Intel 的通用二进制（Universal Binary）时：
 
 ```bash
-UNIVERSAL=1 npm run app
+UNIVERSAL=1 npm run app:mac
 ```
 
 ### 安装与设为默认程序
 
 1. 将构建好的 `dist/MD Viewer.app` 拖入「应用程序」（`/Applications` 或 `~/Applications`）；或者直接运行安装脚本（会安装到 `~/Applications` 并创建 `mdview` 命令行软链）：
    ```bash
-   bash scripts/install.sh
+   bash shells/mac/scripts/install.sh
    ```
 2. 本地构建的应用使用 ad-hoc 签名，首次在访达中打开时，如果系统提示无法验证开发者，请**右键点击 `MD Viewer.app` → 打开**（或在「系统设置 → 隐私与安全性」中点击「仍要打开」）。
 3. 设为 `.md` 默认打开方式：在访达中选中任意 `.md` 文件 → 按 **⌘I**（显示简介）→ 在「打开方式」中选择 **MD Viewer** → 点击「**全部更改…**」。
@@ -212,7 +212,7 @@ mdview [<路径>[#锚点] ...] [--anchor <锚点>] [--new-tab] [--folder <目录
 - **运行开销**：使用系统原生 Swift + AppKit + WKWebView，不再内置 Electron/Chromium，应用包仅约 9.5 MB。
 - **「用其他程序打开…」**：Windows 版调用系统的「打开方式」对话框；macOS 版改为弹出文件选择器，默认定位到 `/Applications` 选择一个 `.app` 打开目标文件。
 - **视频与音频解码**：取决于系统 WebKit / AVFoundation 的原生解码器——MP4（H.264 / HEVC）、MOV、MP3、M4A/AAC、WAV 等原生支持良好；部分 WebM / Ogg / Opus / Silk 格式可能无法直接播放，需先转换为通用格式或用外部播放器打开。
-- **仅桌面版**：本仓库专注 macOS 桌面应用，不包含上游仓库的 Docker 网页版与 Windows 安装脚本。
+- **仅桌面版**：Mac 版只有桌面应用，不提供 Docker 网页版。
 
 ## 安全与隐私
 
@@ -225,7 +225,7 @@ mdview [<路径>[#锚点] ...] [--anchor <锚点>] [--new-tab] [--folder <目录
 
 ```bash
 npm test                                                                                   # 单元测试（核心渲染、路径、聊天格式、README 契约）
-swiftc -O mac/Sources/MDView/TextFile.swift mac/Tests/textfile-check.swift -o /tmp/tfc && /tmp/tfc   # Swift 编码与安全保存检查
+swiftc -O shells/mac/Sources/MDView/TextFile.swift shells/mac/Tests/textfile-check.swift -o /tmp/tfc && /tmp/tfc   # 在仓库根目录运行：Swift 编码与安全保存检查
 ```
 
 ## 致谢与协议

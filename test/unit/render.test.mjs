@@ -130,7 +130,7 @@ test('images and links: relative, Chinese, spaces, angle brackets, emoji, encode
   assert.equal(links['同目录文档'].dataset.mdvKind, 'local');
   assert.equal(resolveFirstFile(links['文档加锚点']).anchor, '第二节');
   const hashDir = resolveFirstFile(links['尖括号带空格和锚点']);
-  assert.ok(hashDir.path.endsWith('sub#dir\\inner file.md'));
+  assert.ok(hashDir.path.endsWith(`sub#dir${path.sep}inner file.md`)); // fixtures resolve with the OS separator (Mac CI too)
   assert.equal(hashDir.anchor, '目标-标题');
   assert.equal(links['本文锚点'].dataset.mdvKind, 'anchor');
   assert.equal(resolveFirstFile(links['不存在的文件']), null);

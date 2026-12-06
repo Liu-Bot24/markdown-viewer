@@ -74,9 +74,7 @@ pub fn parse_range(header_val: &str, size: u64) -> Option<(u64, u64)> {
         (size.saturating_sub(suffix), size - 1)
     } else if s2.is_empty() {
         let s: u64 = s1.parse().ok()?;
-        // Cap open-ended ranges (bytes=N-) at 8 MiB because Tauri protocol responses are buffered.
-        let e = (s.saturating_add(MAX_OPEN_RANGE_BYTES - 1)).min(size - 1);
-        (s, e)
+        (s, size - 1)
     } else {
         let s: u64 = s1.parse().ok()?;
         let e: u64 = s2.parse().ok()?;
@@ -86,7 +84,9 @@ pub fn parse_range(header_val: &str, size: u64) -> Option<(u64, u64)> {
     if start > end || start >= size {
         return None;
     }
-    Some((start, end))
+    // Tauri protocol responses are buffered whole, so no range may ask for more than 8 MiB;
+    // a 206 may carry less than requested, and Content-Range tells the player what it got.
+    Some((start, end.min(start.saturating_add(MAX_OPEN_RANGE_BYTES - 1))))
 }
 
 fn cors_builder(status: StatusCode) -> tauri::http::response::Builder {
@@ -280,6 +280,9 @@ mod tests {
             parse_range("bytes=1000-", big),
             Some((1000, 1000 + MAX_OPEN_RANGE_BYTES - 1))
         );
+        // Closed and suffix ranges are capped the same way.
+        assert_eq!(parse_range("bytes=0-2000000000", big), Some((0, MAX_OPEN_RANGE_BYTES - 1)));
+        assert_eq!(parse_range("bytes=-2000000000", big), Some((big - 2000000000, big - 2000000000 + MAX_OPEN_RANGE_BYTES - 1)));
         assert_eq!(parse_range("bytes=1000-1005", 1000), None);
         assert_eq!(parse_range("bytes=0-0", 0), None);
     }

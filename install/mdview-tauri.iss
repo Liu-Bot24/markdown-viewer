@@ -63,7 +63,7 @@ Type: files; Name: "{app}\version"
 [Files]
 Source: "..\shells\win\src-tauri\target\release\mdview.exe"; DestDir: "{app}"; Flags: ignoreversion
 #ifdef WebView2Bootstrapper
-Source: "{#WebView2Bootstrapper}"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
+Source: "{#WebView2Bootstrapper}"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; Flags: deleteafterinstall; Check: NeedsWebView2
 #endif
 
 [Icons]

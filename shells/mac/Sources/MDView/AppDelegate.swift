@@ -50,9 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func applicationWillFinishLaunching(_ notification: Notification) {
         store = StateStore()
         applyAppearance(store.theme)
-        if !initialRequest.isEmpty {
-            pending.append(initialRequest)
-        }
+        // deliver() sorts a folder argument into `folder`; the renderer is not ready yet, so it queues.
+        deliver(initialRequest)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -196,7 +195,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             return
         }
         let scheme = (url.scheme ?? "").lowercased()
-        if scheme == "mdvapp" || scheme == "about" {
+        if scheme == "mdvapp" {
+            // Frames may load app and local-file routes, but the top-level document may only be
+            // the app itself: a local HTML file must never become the page that talks to Swift.
+            let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+            decisionHandler(!isMainFrame || WebBridge.isAppEntry(url) ? .allow : .cancel)
+            return
+        }
+        if scheme == "about" {
             decisionHandler(.allow)
             return
         }
@@ -416,7 +422,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                     self.approveAndClose()
                 }
             case .failure:
-                self.approveAndClose()
+                // The page could not say whether edits are unsaved: ask rather than discard them.
+                let alert = NSAlert()
+                alert.messageText = "无法确认是否有未保存的修改"
+                alert.informativeText = "仍要关闭吗？未保存的修改会丢失。"
+                alert.addButton(withTitle: "取消")
+                alert.addButton(withTitle: "关闭")
+                if alert.runModal() == .alertSecondButtonReturn {
+                    self.approveAndClose()
+                }
             }
         }
     }

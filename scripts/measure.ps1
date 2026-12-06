@@ -52,6 +52,22 @@ using System.Runtime.InteropServices;
 public static class MdvWin32 {
   [DllImport("user32.dll")]
   public static extern bool IsWindowVisible(IntPtr hWnd);
+  public struct RECT { public int L, T, R, B; }
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  // A visible top-level window of the process at least minWidth px wide. MainWindowHandle can be a
+  // tiny helper window (Tauri creates one), which would make startup look instant.
+  public static bool HasDocumentWindow(uint pid, int minWidth) {
+    bool found = false;
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p == pid && IsWindowVisible(h)) { RECT r; GetWindowRect(h, out r); if (r.R - r.L >= minWidth) { found = true; return false; } }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
 }
 "@
 
@@ -73,9 +89,7 @@ try {
   $deadline = $TimeoutSec * 1000
   while ($sw.ElapsedMilliseconds -lt $deadline) {
     if ($proc.HasExited) { break }
-    $proc.Refresh()
-    $hwnd = $proc.MainWindowHandle
-    if ($hwnd -ne [IntPtr]::Zero -and [MdvWin32]::IsWindowVisible($hwnd)) {
+    if ([MdvWin32]::HasDocumentWindow([uint32]$proc.Id, 300)) {
       $windowShownMs = $sw.ElapsedMilliseconds
       break
     }

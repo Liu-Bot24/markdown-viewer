@@ -1,10 +1,48 @@
 // Generic desktop bridge implementing window.mdv over a thin native transport.
 // Shared by shells/mac (WKWebView) and shells/win (Tauri 2 / WebView2).
-import { isMarkdownPath, resolveHref, setPathHooks, sepOf, yearMarks } from '../../core/src/shared/paths.js';
+import { isMarkdownPath, resolveHref, setPathHooks, setPosixFileUrls, sepOf, yearMarks } from '../../core/src/shared/paths.js';
 import { naturalCompare } from '../../core/src/ui/util.js';
 import { encodeLocalRoute, decodeLocalRoute } from './paths-url.js';
 
 const LIST_PAGE = 2000;
+
+// Physical key (KeyboardEvent.code) or produced key (KeyboardEvent.key) -> accelerator key name.
+const NAMED_CODES = {
+  Equal: 'Equal',
+  Minus: 'Minus',
+  NumpadAdd: 'Plus',
+  NumpadSubtract: 'Minus',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  Home: 'Home',
+  End: 'End',
+};
+const NAMED_KEYS = { '=': 'Equal', '+': 'Plus', '-': 'Minus', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End' };
+const FKEY_RE = /^F([1-9]|1[0-9]|2[0-4])$/;
+
+/**
+ * A keydown as a menu accelerator string: modifiers in Ctrl, Alt, Shift order, then the key
+ * ("Ctrl+Shift+B", "Alt+Left", "F5", "Ctrl+Plus"). Null for keys no menu shortcut uses.
+ * `code` is empty for input that carries no scan code (some remote-desktop and automation
+ * tools), so every branch also accepts the produced `key`.
+ */
+export function menuKeyOf(e) {
+  const code = e.code || '';
+  const ch = e.key || '';
+  let key = null;
+  if (/^[a-zA-Z]$/.test(ch)) key = ch.toUpperCase(); // follows the keyboard layout, like Windows' VK codes
+  else if (/^Key[A-Z]$/.test(code)) key = code.slice(3); // non-Latin layouts
+  else if (/^Digit[0-9]$/.test(code)) key = code.slice(5);
+  else if (!code && /^[0-9]$/.test(ch)) key = ch;
+  else if (FKEY_RE.test(code)) key = code;
+  else if (FKEY_RE.test(ch)) key = ch;
+  else key = NAMED_CODES[code] || (!code && NAMED_KEYS[ch]) || null;
+  if (!key) return null;
+  let shift = e.shiftKey;
+  if (key === 'Equal' && shift) key = 'Plus'; // Ctrl and the "+" on the "=" key
+  if (key === 'Plus') shift = false;
+  return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', shift && 'Shift', key].filter(Boolean).join('+');
+}
 
 /**
  * Install window.mdv and path hooks backed by `transport`.
@@ -15,6 +53,7 @@ const LIST_PAGE = 2000;
  * @param {object} [opts.caps]
  * @param {string} [opts.resourceBase] Optional origin prefix for /@file and /@read (default '' = same-origin).
  * @param {boolean} [opts.nativeEditFallback] Use JS execCommand + native clipboard:read when shell lacks native webview cut/copy/paste.
+ * @param {boolean} [opts.forwardMenuKeys] Forward menu shortcuts the page leaves unhandled to the shell (WebView2 keeps them in the page).
  */
 export function createBridge({
   transport,
@@ -22,11 +61,16 @@ export function createBridge({
   caps = {},
   resourceBase = '',
   nativeEditFallback = false,
+  forwardMenuKeys = false,
   targetWindow = typeof window !== 'undefined' ? window : null,
   targetDocument = typeof document !== 'undefined' ? document : null,
   fetchImpl = typeof fetch !== 'undefined' ? fetch : null,
 }) {
   const base = resourceBase.replace(/\/+$/, '');
+  // macOS paths are POSIX: only '/' separates, and '\' is an ordinary file-name character.
+  const posix = platform === 'mac';
+  const route = { posix };
+  setPosixFileUrls(posix);
   const listeners = {
     'open-targets': new Set(),
     menu: new Set(),
@@ -68,8 +112,8 @@ export function createBridge({
 
   setPathHooks({
     resourceUrl: (p) => {
-      const route = encodeLocalRoute('/@file', p);
-      return route ? base + route : null;
+      const r = encodeLocalRoute('/@file', p, route);
+      return r ? base + r : null;
     },
     resourcePath: (url) => {
       if (!url) return null;
@@ -81,7 +125,7 @@ export function createBridge({
         } else if (targetWindow && targetWindow.location) {
           if (u.protocol !== targetWindow.location.protocol || u.host !== targetWindow.location.host) return null;
         }
-        return decodeLocalRoute('/@file', u.pathname);
+        return decodeLocalRoute('/@file', u.pathname, route);
       } catch {
         return null;
       }
@@ -106,11 +150,11 @@ export function createBridge({
     ready: () => native('renderer:ready'),
 
     async readFile(p) {
-      const route = encodeLocalRoute('/@read', p);
-      if (!route) return { ok: false, code: 'ENOENT', message: 'invalid path' };
+      const readRoute = encodeLocalRoute('/@read', p, route);
+      if (!readRoute) return { ok: false, code: 'ENOENT', message: 'invalid path' };
       let res;
       try {
-        res = await fetchImpl(base + route, { cache: 'no-store' });
+        res = await fetchImpl(base + readRoute, { cache: 'no-store' });
       } catch (e) {
         return { ok: false, code: 'EIO', message: String(e?.message || e) };
       }
@@ -150,8 +194,8 @@ export function createBridge({
       } else {
         const r = await native('fs:list', dir, details);
         if (!r || !r.ok) return { ok: false, code: (r && r.code) || 'EIO', entries: [] };
-        const sep = sepOf(dir);
-        const prefix = dir.endsWith('/') || dir.endsWith('\\') ? dir : dir + sep;
+        const ends = posix ? dir.endsWith('/') : dir.endsWith('/') || dir.endsWith('\\');
+        const prefix = ends ? dir : dir + (posix ? '/' : sepOf(dir));
         const out = [];
         for (const e of r.entries || []) {
           const isDir = !!e.isDir;
@@ -263,6 +307,27 @@ export function createBridge({
       if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
         e.preventDefault();
         emit('menu', { cmd: e.shiftKey ? 'prev-tab' : 'next-tab' });
+      }
+    });
+  }
+
+  // WebView2 keeps keystrokes inside the page, so the window's menu shortcuts never fire by
+  // themselves. Forward the ones nothing in the page handled: this listener runs after the
+  // page's own, which is also when Electron runs menu accelerators.
+  if (forwardMenuKeys && targetWindow && targetWindow.addEventListener) {
+    let keys = null;
+    native('menu:keys').then(
+      (list) => {
+        keys = new Set(Array.isArray(list) ? list : []);
+      },
+      () => {},
+    );
+    targetWindow.addEventListener('keydown', (e) => {
+      if (!keys || e.defaultPrevented || e.isComposing) return;
+      const key = menuKeyOf(e);
+      if (key && keys.has(key)) {
+        e.preventDefault();
+        native('menu:key', key);
       }
     });
   }

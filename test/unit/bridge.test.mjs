@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { encodeLocalRoute, decodeLocalRoute } from '../../packages/bridge/src/paths-url.js';
-import { createBridge } from '../../packages/bridge/src/bridge.js';
-import { toLocalResourceUrl, resourceUrlToPath, setPathHooks } from '../../packages/core/src/shared/paths.js';
+import { createBridge, menuKeyOf } from '../../packages/bridge/src/bridge.js';
+import { toLocalResourceUrl, resourceUrlToPath, setPathHooks, setPosixFileUrls } from '../../packages/core/src/shared/paths.js';
 
 test('paths-url round-trips Windows drive, UNC, and POSIX paths with special characters', () => {
   const cases = [
@@ -145,6 +145,104 @@ test('createBridge: listDir filters, natural-sorts, pages 2000 items, and emits 
     mdv.onMenu((cmd, arg) => (gotMenu = [cmd, arg]));
     emitFromNative('menu', { cmd: 'zoom-changed', arg: 1.25 });
     assert.deepEqual(gotMenu, ['zoom-changed', 1.25]);
+  } finally {
+    setPathHooks(null);
+  }
+});
+
+test('paths-url on macOS keeps backslashes and drive-like or @unc names inside POSIX paths', () => {
+  const posix = { posix: true };
+  for (const p of ['/Users/me/A\\B.md', '/Users/me/dir\\/x.md', '/@unc/host/share/x.md', '/D:/notes.md']) {
+    const route = encodeLocalRoute('/@read', p, posix);
+    assert.ok(route, p);
+    assert.equal(decodeLocalRoute('/@read', route, posix), p);
+  }
+  assert.equal(encodeLocalRoute('/@read', '/Users/me/A\\B.md', posix), '/@read/Users/me/A%5CB.md');
+  assert.equal(encodeLocalRoute('/@read', 'D:\\x.md', posix), null);
+  assert.equal(decodeLocalRoute('/@file', '/@file/Users/a%2Fb', posix), null, 'a decoded "/" would change the path');
+  assert.equal(decodeLocalRoute('/@file', '/@file/D%3A/a%5Cb'), null, 'a decoded "\\" would change a Windows path');
+});
+
+test('createBridge on macOS reads, lists and maps media with the exact POSIX path', async () => {
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'mdvapp://app/index.html' });
+  const fetched = [];
+  const transport = {
+    async invoke(ch) {
+      if (ch === 'fs:list') return { ok: true, entries: [{ name: 'n.md', isDir: false }] };
+      return null;
+    },
+  };
+  const fetchImpl = async (url) => {
+    fetched.push(url);
+    return { ok: true, headers: new Map(), async arrayBuffer() { return new ArrayBuffer(0); } };
+  };
+  try {
+    const { mdv } = createBridge({ transport, platform: 'mac', targetWindow: dom.window, targetDocument: dom.window.document, fetchImpl });
+    await mdv.readFile('/Users/me/A\\B.md');
+    assert.deepEqual(fetched, ['/@read/Users/me/A%5CB.md']);
+    const list = await mdv.listDir('/Users/me/dir\\');
+    assert.equal(list.entries[0].path, '/Users/me/dir\\/n.md');
+    const u = toLocalResourceUrl('/Users/me/A\\B.png');
+    assert.equal(resourceUrlToPath(u), '/Users/me/A\\B.png');
+  } finally {
+    setPathHooks(null);
+    setPosixFileUrls(false);
+  }
+});
+
+test('menuKeyOf names keydowns the way menu accelerators are written', () => {
+  const k = (o) => menuKeyOf({ key: '', code: '', ctrlKey: false, altKey: false, shiftKey: false, ...o });
+  assert.equal(k({ key: 'B', code: 'KeyB', ctrlKey: true, shiftKey: true }), 'Ctrl+Shift+B');
+  assert.equal(k({ key: 'b', code: 'KeyB', ctrlKey: true }), 'Ctrl+B');
+  assert.equal(k({ key: 'и', code: 'KeyB', ctrlKey: true }), 'Ctrl+B', 'non-Latin layout falls back to the key position');
+  assert.equal(k({ key: 'ArrowLeft', code: 'ArrowLeft', altKey: true }), 'Alt+Left');
+  assert.equal(k({ key: 'F5', code: 'F5' }), 'F5');
+  assert.equal(k({ key: 'F3', code: 'F3', shiftKey: true }), 'Shift+F3');
+  assert.equal(k({ key: '=', code: 'Equal', ctrlKey: true }), 'Ctrl+Equal');
+  assert.equal(k({ key: '+', code: 'Equal', ctrlKey: true, shiftKey: true }), 'Ctrl+Plus');
+  assert.equal(k({ key: '+', code: 'NumpadAdd', ctrlKey: true }), 'Ctrl+Plus');
+  assert.equal(k({ key: '0', code: 'Digit0', ctrlKey: true }), 'Ctrl+0');
+  assert.equal(k({ key: 'e', code: 'KeyE', altKey: true }), 'Alt+E');
+  assert.equal(k({ key: 'Tab', code: 'Tab', ctrlKey: true }), null);
+  // Input without a scan code has an empty `code`.
+  assert.equal(k({ key: '=', ctrlKey: true }), 'Ctrl+Equal');
+  assert.equal(k({ key: '+', ctrlKey: true, shiftKey: true }), 'Ctrl+Plus');
+  assert.equal(k({ key: '0', ctrlKey: true }), 'Ctrl+0');
+  assert.equal(k({ key: 'F5' }), 'F5');
+  assert.equal(k({ key: 'ArrowRight', altKey: true }), 'Alt+Right');
+  // With a scan code, the physical key decides: Shift+1 is still "1", not "!".
+  assert.equal(k({ key: '!', code: 'Digit1', ctrlKey: true, shiftKey: true }), 'Ctrl+Shift+1');
+});
+
+test('createBridge forwards only menu shortcuts the page left unhandled', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><input id="i"></body></html>', { url: 'http://tauri.localhost/' });
+  const sent = [];
+  const transport = {
+    async invoke(ch, args) {
+      if (ch === 'menu:keys') return ['Ctrl+Shift+B', 'F5', 'Ctrl+Home'];
+      if (ch === 'menu:key') sent.push(args[0]);
+      return null;
+    },
+  };
+  try {
+    createBridge({ transport, platform: 'win', forwardMenuKeys: true, targetWindow: dom.window, targetDocument: dom.window.document });
+    await new Promise((r) => setTimeout(r, 0));
+    const press = (init, target = dom.window.document.body) => {
+      const ev = new dom.window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      target.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    assert.equal(press({ key: 'B', code: 'KeyB', ctrlKey: true, shiftKey: true }), true);
+    assert.equal(press({ key: 'F5', code: 'F5' }), true);
+    assert.equal(press({ key: 'x', code: 'KeyX', ctrlKey: true, altKey: true }), false, 'not a menu shortcut');
+    assert.equal(press({ key: 'c', code: 'KeyC', ctrlKey: true }), false, 'editing keys stay with the page');
+    // A handler that already took the key (an editor moving its cursor) keeps it.
+    const input = dom.window.document.getElementById('i');
+    input.addEventListener('keydown', (e) => e.preventDefault(), { once: true });
+    assert.equal(press({ key: 'Home', code: 'Home', ctrlKey: true }, input), true);
+    // Typing through an IME is never a shortcut.
+    press({ key: 'F5', code: 'F5', isComposing: true });
+    assert.deepEqual(sent, ['Ctrl+Shift+B', 'F5']);
   } finally {
     setPathHooks(null);
   }

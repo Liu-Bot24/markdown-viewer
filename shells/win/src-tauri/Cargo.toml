@@ -45,5 +45,6 @@ windows = { version = "0.58", features = [
 opt-level = "s"
 lto = true
 codegen-units = 1
-panic = "abort"
+# Unwinding (the default) is kept on purpose: a panic in a background thread or a command then
+# fails only that piece, instead of taking the window and any unsaved edits down with it.
 strip = true

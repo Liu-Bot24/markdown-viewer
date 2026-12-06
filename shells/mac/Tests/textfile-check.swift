@@ -115,7 +115,9 @@ struct TextFileCheck {
         // Shared spec/vectors/textfile.json (when invoked from repo root)
         let vecURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("spec/vectors/textfile.json")
-        if FileManager.default.fileExists(atPath: vecURL.path) {
+        check(FileManager.default.fileExists(atPath: vecURL.path),
+              "spec/vectors/textfile.json not found: run from the repository root")
+        do {
             let raw = try Data(contentsOf: vecURL)
             let vectors = try JSONSerialization.jsonObject(with: raw) as! [[String: Any]]
             for v in vectors {
@@ -127,8 +129,8 @@ struct TextFileCheck {
                 let decSpec = v["decode"] as! [String: Any]
                 let d = TextFile.decodeText(bytes)
                 check(d.encoding == (decSpec["encoding"] as! String), "\(name): encoding got \(d.encoding)")
-                if let wantText = decSpec["text"] as? String, let gotText = d.text {
-                    check(gotText == wantText, "\(name): text mismatch")
+                if let wantText = decSpec["text"] as? String {
+                    check(d.text == wantText, "\(name): text mismatch (got \(d.text.map { "\($0.count) chars" } ?? "nil"))")
                 }
                 if let writes = v["writes"] as? [[String: Any]] {
                     for (i, w) in writes.enumerated() {

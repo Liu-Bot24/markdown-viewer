@@ -56,7 +56,9 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
     override init() {
         if let envDir = ProcessInfo.processInfo.environment["MDV_RENDERER_DIR"], !envDir.isEmpty {
             self.rendererDir = URL(fileURLWithPath: envDir, isDirectory: true).standardizedFileURL
-        } else if let resDir = Bundle.main.resourceURL?.appendingPathComponent("renderer", isDirectory: true) {
+        } else if let resDir = Bundle.main.resourceURL?.appendingPathComponent("renderer", isDirectory: true),
+                  FileManager.default.fileExists(atPath: resDir.appendingPathComponent("index.html").path) {
+            // resourceURL is set even for a bare `swift run` binary, so only use it when it holds the renderer.
             self.rendererDir = resDir.standardizedFileURL
         } else {
             let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -84,6 +86,18 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
             .split(separator: "/", omittingEmptySubsequences: false)
             .map { seg in String(seg).removingPercentEncoding ?? String(seg) }
             .joined(separator: "/")
+    }
+
+    /// Decodes a /@file or /@read route into a POSIX path, segment by segment. Nil when a segment
+    /// decodes to ".." or smuggles in a "/" or NUL, matching the bridge's decodeLocalRoute.
+    static func decodeLocalPath(_ encodedRest: String) -> String? {
+        var segs: [String] = []
+        for seg in encodedRest.split(separator: "/", omittingEmptySubsequences: false) {
+            guard let d = String(seg).removingPercentEncoding else { return nil }
+            if d == ".." || d.contains("/") || d.contains("\0") { return nil }
+            segs.append(d)
+        }
+        return segs.joined(separator: "/")
     }
 
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
@@ -160,13 +174,19 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         let rawPath = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath ?? url.path
 
         if rawPath.hasPrefix("/@file/") {
-            let filePath = Self.decodeEncodedPath(String(rawPath.dropFirst("/@file".count)))
+            guard let filePath = Self.decodeLocalPath(String(rawPath.dropFirst("/@file".count))) else {
+                sendSimple(task, id: id, url: url, status: 400, contentType: "text/plain", body: Data("Bad Request".utf8))
+                return
+            }
             serveFile(filePath, request: request, url: url, method: method, task: task, id: id)
             return
         }
 
         if rawPath.hasPrefix("/@read/") {
-            let filePath = Self.decodeEncodedPath(String(rawPath.dropFirst("/@read".count)))
+            guard let filePath = Self.decodeLocalPath(String(rawPath.dropFirst("/@read".count))) else {
+                sendJSON(task, id: id, url: url, status: 400, object: ["ok": false, "code": "EINVAL"])
+                return
+            }
             serveRead(filePath, url: url, method: method, task: task, id: id)
             return
         }
@@ -246,9 +266,10 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
             start = max(0, size - suffix)
             end = size - 1
         } else if s2.isEmpty {
-            guard let s = Int64(s1), s >= 0 else { return nil }
+            guard let s = Int64(s1), s >= 0, s < size else { return nil }
             start = s
             // Cap open-ended ranges (a-) at 8 MB so media seeking doesn't read entire files.
+            // start < size keeps the addition from overflowing (an overflow traps in Swift).
             end = min(size - 1, start + Self.maxOpenRangeBytes - 1)
         } else {
             guard let s = Int64(s1), let e = Int64(s2), s >= 0 else { return nil }

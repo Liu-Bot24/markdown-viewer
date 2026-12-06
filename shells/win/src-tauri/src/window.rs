@@ -89,9 +89,19 @@ pub fn save_window_bounds(win: &WebviewWindow<Wry>, store: &StateStore, is_selft
     if is_selftest {
         return;
     }
-    let maximized = win.is_maximized().unwrap_or(false);
-    if maximized {
-        store.patch(&json!({ "window": { "maximized": true } }));
+    // A minimized window reports a parked position (-32000) and no size: nothing worth keeping.
+    if win.is_minimized().unwrap_or(false) {
+        return;
+    }
+    if win.is_maximized().unwrap_or(false) {
+        // `patch` replaces the whole `window` object, so carry the last normal bounds along;
+        // otherwise un-maximizing after a restart forgets the size and position.
+        let mut wb = store.snapshot()["window"].clone();
+        if !wb.is_object() {
+            wb = json!({});
+        }
+        wb["maximized"] = json!(true);
+        store.patch(&json!({ "window": wb }));
         return;
     }
     let scale = win.scale_factor().unwrap_or(1.0);

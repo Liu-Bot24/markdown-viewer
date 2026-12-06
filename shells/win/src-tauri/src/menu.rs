@@ -2,6 +2,75 @@ use serde_json::Value;
 use tauri::menu::{CheckMenuItemBuilder, Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::{AppHandle, Wry};
 
+/// The menu bar's keyboard shortcuts as (accelerator, menu item id); the single source for both the
+/// menu items and the page's key forwarding. Windows only routes these through the window's
+/// accelerator table while the window itself has keyboard focus. While WebView2 has it, which is
+/// nearly always, the keys stay in the page, so the bridge forwards the ones the page leaves
+/// unhandled to `menu:accelerator` (the order Electron uses for menu accelerators).
+const ACCELERATORS: &[(&str, &str)] = &[
+    ("CmdOrCtrl+O", "action:open-file"),
+    ("CmdOrCtrl+Shift+O", "action:open-folder"),
+    ("CmdOrCtrl+S", "cmd:save"),
+    ("F5", "cmd:reload"),
+    ("CmdOrCtrl+W", "cmd:close-tab"),
+    ("CmdOrCtrl+Shift+T", "cmd:reopen-tab"),
+    ("CmdOrCtrl+Shift+C", "cmd:copy-path"),
+    ("CmdOrCtrl+Shift+R", "cmd:reveal"),
+    ("CmdOrCtrl+F", "cmd:find"),
+    ("F3", "cmd:find-next"),
+    ("Shift+F3", "cmd:find-prev"),
+    ("CmdOrCtrl+H", "cmd:replace"),
+    ("CmdOrCtrl+E", "cmd:toggle-edit"),
+    ("CmdOrCtrl+Shift+E", "cmd:toggle-split"),
+    ("CmdOrCtrl+B", "cmd:toggle-sidebar"),
+    ("CmdOrCtrl+Shift+B", "cmd:toggle-outline"),
+    ("CmdOrCtrl+Shift+W", "cmd:toggle-width"),
+    ("CmdOrCtrl+Shift+M", "cmd:toggle-chat-view"),
+    ("CmdOrCtrl+Equal", "zoom:in"),
+    ("CmdOrCtrl+Minus", "zoom:out"),
+    ("CmdOrCtrl+0", "zoom:reset"),
+    ("F11", "action:fullscreen"),
+    ("Alt+Left", "cmd:back"),
+    ("Alt+Right", "cmd:forward"),
+    ("CmdOrCtrl+Home", "cmd:scroll-top"),
+    ("CmdOrCtrl+End", "cmd:scroll-bottom"),
+    ("CmdOrCtrl+Shift+I", "action:devtools"),
+];
+
+/// Shortcuts that act like a menu item without having one of their own.
+const EXTRA_ACCELERATORS: &[(&str, &str)] = &[("CmdOrCtrl+Plus", "zoom:in")];
+
+fn accel(id: &str) -> &'static str {
+    ACCELERATORS
+        .iter()
+        .find(|(_, i)| *i == id)
+        .map(|(a, _)| *a)
+        .expect("menu item has an accelerator entry")
+}
+
+/// The form the bridge builds from a keydown: modifiers in Ctrl, Alt, Shift order, then the key.
+fn page_key(accel: &str) -> String {
+    accel.replace("CmdOrCtrl", "Ctrl")
+}
+
+/// Every shortcut the page should forward, in `page_key` form.
+pub fn page_keys() -> Vec<String> {
+    ACCELERATORS
+        .iter()
+        .chain(EXTRA_ACCELERATORS)
+        .map(|(a, _)| page_key(a))
+        .collect()
+}
+
+/// The menu item a forwarded page key stands for.
+pub fn id_for_page_key(key: &str) -> Option<&'static str> {
+    ACCELERATORS
+        .iter()
+        .chain(EXTRA_ACCELERATORS)
+        .find(|(a, _)| page_key(a) == key)
+        .map(|(_, id)| *id)
+}
+
 /// Build the full Windows application menu bar matching `src/main/menu.js`.
 pub fn build_app_menu(
     app: &AppHandle<Wry>,
@@ -46,46 +115,46 @@ pub fn build_app_menu(
     let file_menu = SubmenuBuilder::new(app, "文件(&F)")
         .item(
             &MenuItemBuilder::with_id("action:open-file", "打开文件…")
-                .accelerator("CmdOrCtrl+O")
+                .accelerator(accel("action:open-file"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("action:open-folder", "打开文件夹…")
-                .accelerator("CmdOrCtrl+Shift+O")
+                .accelerator(accel("action:open-folder"))
                 .build(app)?,
         )
         .item(&recent_menu)
         .separator()
         .item(
             &MenuItemBuilder::with_id("cmd:save", "保存")
-                .accelerator("CmdOrCtrl+S")
+                .accelerator(accel("cmd:save"))
                 .build(app)?,
         )
         .separator()
         .item(
             &MenuItemBuilder::with_id("cmd:reload", "重新载入")
-                .accelerator("F5")
+                .accelerator(accel("cmd:reload"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("cmd:close-tab", "关闭标签页")
-                .accelerator("CmdOrCtrl+W")
+                .accelerator(accel("cmd:close-tab"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("cmd:reopen-tab", "重新打开关闭的标签页")
-                .accelerator("CmdOrCtrl+Shift+T")
+                .accelerator(accel("cmd:reopen-tab"))
                 .build(app)?,
         )
         .separator()
         .item(
             &MenuItemBuilder::with_id("cmd:copy-path", "复制文件路径")
-                .accelerator("CmdOrCtrl+Shift+C")
+                .accelerator(accel("cmd:copy-path"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("cmd:reveal", "在资源管理器中显示")
-                .accelerator("CmdOrCtrl+Shift+R")
+                .accelerator(accel("cmd:reveal"))
                 .build(app)?,
         )
         .item(&MenuItemBuilder::with_id("cmd:open-default", "用默认程序打开").build(app)?)
@@ -106,33 +175,33 @@ pub fn build_app_menu(
         .separator()
         .item(
             &MenuItemBuilder::with_id("cmd:find", "查找…")
-                .accelerator("CmdOrCtrl+F")
+                .accelerator(accel("cmd:find"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("cmd:find-next", "查找下一个")
-                .accelerator("F3")
+                .accelerator(accel("cmd:find-next"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("cmd:find-prev", "查找上一个")
-                .accelerator("Shift+F3")
+                .accelerator(accel("cmd:find-prev"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("cmd:replace", "替换…")
-                .accelerator("CmdOrCtrl+H")
+                .accelerator(accel("cmd:replace"))
                 .build(app)?,
         )
         .separator()
         .item(
             &MenuItemBuilder::with_id("cmd:toggle-edit", "编辑 / 阅读")
-                .accelerator("CmdOrCtrl+E")
+                .accelerator(accel("cmd:toggle-edit"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("cmd:toggle-split", "并排预览")
-                .accelerator("CmdOrCtrl+Shift+E")
+                .accelerator(accel("cmd:toggle-split"))
                 .build(app)?,
         )
         .build()?;
@@ -173,26 +242,26 @@ pub fn build_app_menu(
         .item(
             &CheckMenuItemBuilder::with_id("cmd:toggle-sidebar", "文件夹目录")
                 .checked(sidebar)
-                .accelerator("CmdOrCtrl+B")
+                .accelerator(accel("cmd:toggle-sidebar"))
                 .build(app)?,
         )
         .item(
             &CheckMenuItemBuilder::with_id("cmd:toggle-outline", "大纲")
                 .checked(outline)
-                .accelerator("CmdOrCtrl+Shift+B")
+                .accelerator(accel("cmd:toggle-outline"))
                 .build(app)?,
         )
         .item(
             &CheckMenuItemBuilder::with_id("cmd:toggle-width", "宽版阅读")
                 .checked(wide)
-                .accelerator("CmdOrCtrl+Shift+W")
+                .accelerator(accel("cmd:toggle-width"))
                 .build(app)?,
         )
         .separator()
         .item(
             &CheckMenuItemBuilder::with_id("cmd:toggle-chat-view", "聊天视图")
                 .checked(chat_view)
-                .accelerator("CmdOrCtrl+Shift+M")
+                .accelerator(accel("cmd:toggle-chat-view"))
                 .build(app)?,
         )
         .item(
@@ -205,23 +274,23 @@ pub fn build_app_menu(
         .item(&theme_sub)
         .item(
             &MenuItemBuilder::with_id("zoom:in", "放大")
-                .accelerator("CmdOrCtrl+Equal")
+                .accelerator(accel("zoom:in"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("zoom:out", "缩小")
-                .accelerator("CmdOrCtrl+Minus")
+                .accelerator(accel("zoom:out"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("zoom:reset", "实际大小")
-                .accelerator("CmdOrCtrl+0")
+                .accelerator(accel("zoom:reset"))
                 .build(app)?,
         )
         .separator()
         .item(
             &MenuItemBuilder::with_id("action:fullscreen", "全屏")
-                .accelerator("F11")
+                .accelerator(accel("action:fullscreen"))
                 .build(app)?,
         )
         .build()?;
@@ -230,12 +299,12 @@ pub fn build_app_menu(
     let go_menu = SubmenuBuilder::new(app, "转到(&G)")
         .item(
             &MenuItemBuilder::with_id("cmd:back", "后退")
-                .accelerator("Alt+Left")
+                .accelerator(accel("cmd:back"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("cmd:forward", "前进")
-                .accelerator("Alt+Right")
+                .accelerator(accel("cmd:forward"))
                 .build(app)?,
         )
         .separator()
@@ -246,12 +315,12 @@ pub fn build_app_menu(
         .separator()
         .item(
             &MenuItemBuilder::with_id("cmd:scroll-top", "文档开头")
-                .accelerator("CmdOrCtrl+Home")
+                .accelerator(accel("cmd:scroll-top"))
                 .build(app)?,
         )
         .item(
             &MenuItemBuilder::with_id("cmd:scroll-bottom", "文档末尾")
-                .accelerator("CmdOrCtrl+End")
+                .accelerator(accel("cmd:scroll-bottom"))
                 .build(app)?,
         )
         .build()?;
@@ -260,7 +329,7 @@ pub fn build_app_menu(
     let help_menu = SubmenuBuilder::new(app, "帮助(&H)")
         .item(
             &MenuItemBuilder::with_id("action:devtools", "开发者工具")
-                .accelerator("CmdOrCtrl+Shift+I")
+                .accelerator(accel("action:devtools"))
                 .build(app)?,
         )
         .separator()
@@ -292,4 +361,24 @@ pub fn build_context_menu(app: &AppHandle<Wry>, items: &[Value]) -> tauri::Resul
         b = b.item(&item);
     }
     b.build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn page_keys_map_back_to_menu_items() {
+        assert_eq!(id_for_page_key("Ctrl+Shift+B"), Some("cmd:toggle-outline"));
+        assert_eq!(id_for_page_key("Ctrl+Plus"), Some("zoom:in"));
+        assert_eq!(id_for_page_key("Alt+Left"), Some("cmd:back"));
+        assert_eq!(id_for_page_key("Shift+F3"), Some("cmd:find-prev"));
+        assert_eq!(id_for_page_key("Ctrl+Z"), None);
+        let keys = page_keys();
+        assert!(keys.iter().all(|k| !k.contains("CmdOrCtrl")));
+        let mut uniq = keys.clone();
+        uniq.sort();
+        uniq.dedup();
+        assert_eq!(uniq.len(), keys.len(), "two menu items share a shortcut");
+    }
 }
