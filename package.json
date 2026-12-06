@@ -1,7 +1,7 @@
 {
   "name": "mdview",
   "productName": "MD Viewer",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Markdown viewer and editor for Windows, with a chat view for chat records written in a documented Markdown format",
   "private": true,
   "type": "module",

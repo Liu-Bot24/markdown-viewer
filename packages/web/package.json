@@ -1,7 +1,7 @@
 {
   "name": "@mdv/web",
   "productName": "MD Viewer Web",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Web edition of MD Viewer for a NAS or server: browse, search and read Markdown folders and chat archives in the browser",
   "private": true,
   "type": "module",

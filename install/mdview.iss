@@ -1,5 +1,5 @@
 ﻿; Inno Setup script for MD Viewer. scripts\release.ps1 compiles it after `npm run package` and passes the
-; version: ISCC /DAppVersion=1.0.0 install\mdview.iss
+; version: ISCC /DAppVersion=2.0.0 install\mdview.iss
 ; Optional: /DWebView2Bootstrapper=<path to MicrosoftEdgeWebview2Setup.exe> embeds the WebView2 installer.
 ;
 ; Per-user install, no administrator rights, into the same folder install\mdview-setup.ps1 uses

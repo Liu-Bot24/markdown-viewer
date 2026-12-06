@@ -84,7 +84,7 @@ final class WebBridge: NSObject, WKScriptMessageHandlerWithReply {
             reply(true, nil)
 
         case "state:get":
-            let ver = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
+            let ver = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.0.0"
             let st: [String: Any] = [
                 "settings": delegate.store.settings,
                 "recent": delegate.store.recent,
