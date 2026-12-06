@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { FIXTURES, makeDeployment, startServer, waitFor } from './helpers.mjs';
+import { FIXTURES, copyTree, makeDeployment, startServer, waitFor } from './helpers.mjs';
 import { nextScheduled, parseSchedule } from '../src/server/config.js';
 import { Thumbs } from '../src/server/media.js';
 
@@ -200,7 +200,7 @@ function deployment(layout) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mdv-layout-'));
   cleanup.push(dir);
   const roots = path.join(dir, 'roots');
-  for (const [root, from] of Object.entries(layout)) fs.cpSync(path.join(FIXTURES, ...from), path.join(roots, root), { recursive: true });
+  for (const [root, from] of Object.entries(layout)) copyTree(path.join(FIXTURES, ...from), path.join(roots, root));
   for (const d of ['state', 'cache']) fs.mkdirSync(path.join(dir, d));
   return { dir, roots, state: path.join(dir, 'state'), cache: path.join(dir, 'cache') };
 }

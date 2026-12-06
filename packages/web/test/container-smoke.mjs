@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { FIXTURES, makeDeployment, sleep } from './helpers.mjs';
+import { FIXTURES, copyTree, makeDeployment, sleep } from './helpers.mjs';
 
 const IMAGE = process.argv[2] || 'mdview-web:test';
 const results = [];
@@ -43,7 +43,7 @@ const photos = path.join(dep.roots, 'archive', '01_个人私聊', '测试 联系
 await sharp({ create: { width: 2400, height: 1600, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 30 } } }).jpeg({ quality: 90 }).toFile(path.join(photos, 'large.jpg'));
 // a report folder next to the archive, citing it with ../../聊天记录归档/…
 const reports = path.join(path.dirname(dep.roots), 'reports');
-fs.cpSync(path.join(FIXTURES, 'wechat', '聊天记录月报'), reports, { recursive: true });
+copyTree(path.join(FIXTURES, 'wechat', '聊天记录月报'), reports);
 
 function run(name, port, env, mounts = []) {
   spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' });

@@ -10,12 +10,27 @@ import { createSearch } from '../src/search/search.js';
 export const REPO = path.resolve(import.meta.dirname, '..', '..', '..');
 export const FIXTURES = path.join(REPO, 'test', 'fixtures');
 
+/**
+ * Recursive copy in plain JS. fs.cpSync is native code in Node 22 and crashes the process
+ * (0xC0000409, no output) on Windows when a path is not representable in the system code
+ * page, which is the case for the Chinese fixture names on an English-locale machine.
+ */
+export function copyTree(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    const a = path.join(from, e.name);
+    const b = path.join(to, e.name);
+    if (e.isDirectory()) copyTree(a, b);
+    else fs.copyFileSync(a, b);
+  }
+}
+
 export function makeDeployment() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mdv-web-'));
   const roots = path.join(dir, 'roots');
   fs.mkdirSync(roots);
-  fs.cpSync(path.join(FIXTURES, 'wechat', '聊天记录归档'), path.join(roots, 'archive'), { recursive: true });
-  fs.cpSync(path.join(FIXTURES, 'gfm'), path.join(roots, 'notes'), { recursive: true });
+  copyTree(path.join(FIXTURES, 'wechat', '聊天记录归档'), path.join(roots, 'archive'));
+  copyTree(path.join(FIXTURES, 'gfm'), path.join(roots, 'notes'));
   fs.mkdirSync(path.join(dir, 'state'));
   fs.mkdirSync(path.join(dir, 'cache'));
   return { dir, roots, state: path.join(dir, 'state'), cache: path.join(dir, 'cache') };
