@@ -117,3 +117,38 @@ test('text that cannot be encoded is refused, not silently changed', async () =>
   assert.equal(r.code, 'ELOSSY');
   assert.ok(fs.readFileSync(p).equals(bytes));
 });
+
+test('shared spec/vectors/textfile.json vectors pass', async () => {
+  const vectors = JSON.parse(fs.readFileSync(path.join(ROOT, 'spec', 'vectors', 'textfile.json'), 'utf8'));
+  const eolCode = (s) => (s === '\r\n' ? 'CRLF' : s === '\n' ? 'LF' : 'CR');
+  for (const v of vectors) {
+    const bytes = Buffer.from(v.bytesB64, 'base64');
+    assert.equal(hashBytes(bytes), v.sha256, v.name + ': sha256');
+    const dec = decodeText(bytes);
+    assert.equal(dec.encoding, v.decode.encoding, v.name + ': encoding');
+    assert.equal(dec.text, v.decode.text, v.name + ': text');
+    const eol = detectEol(dec.text);
+    assert.equal(eolCode(eol.eol), v.decode.eol, v.name + ': eol');
+    assert.equal(eol.mixed, v.decode.mixed, v.name + ': mixed');
+    for (let i = 0; i < (v.writes || []).length; i++) {
+      const w = v.writes[i];
+      const p = path.join(DIR, `vec-${v.name}-${i}.md`);
+      fs.writeFileSync(p, bytes);
+      const r = await writeTextFile(p, {
+        text: w.text,
+        encoding: w.encoding,
+        expectHash: v.sha256,
+        allowLossy: !!w.allowLossy,
+      });
+      if (w.expect === 'ok') {
+        assert.equal(r.ok, true, `${v.name}[${i}]: ${JSON.stringify(r)}`);
+        if (w.bytesB64 != null) {
+          assert.ok(fs.readFileSync(p).equals(Buffer.from(w.bytesB64, 'base64')), `${v.name}[${i}]: written bytes`);
+        }
+      } else {
+        assert.equal(r.ok, false, `${v.name}[${i}] should fail`);
+        assert.equal(r.code, w.expect, `${v.name}[${i}]: code`);
+      }
+    }
+  }
+});

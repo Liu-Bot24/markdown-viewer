@@ -1,0 +1,98 @@
+[
+  {
+    "name": "path-hash-anchor",
+    "cwd": "C:\\",
+    "existing": ["X:\\示例月报\\2026-09\\月报_2026-09.md"],
+    "args": ["X:\\示例月报\\2026-09\\月报_2026-09.md#msg-abc"],
+    "expected": {
+      "targets": [{ "path": "X:\\示例月报\\2026-09\\月报_2026-09.md", "anchor": "msg-abc" }],
+      "folder": null,
+      "newTab": false,
+      "selftest": null
+    }
+  },
+  {
+    "name": "hash-folder-no-anchor",
+    "cwd": "C:\\",
+    "existing": ["X:\\示例归档\\01_个人私聊\\#\\聊天记录\\2021-11_001.md"],
+    "args": ["X:\\示例归档\\01_个人私聊\\#\\聊天记录\\2021-11_001.md"],
+    "expected": {
+      "targets": [{ "path": "X:\\示例归档\\01_个人私聊\\#\\聊天记录\\2021-11_001.md", "anchor": "" }],
+      "folder": null,
+      "newTab": false,
+      "selftest": null
+    }
+  },
+  {
+    "name": "hash-folder-with-anchor",
+    "cwd": "C:\\",
+    "existing": ["X:\\示例归档\\01_个人私聊\\#\\聊天记录\\2021-11_001.md"],
+    "args": ["X:\\示例归档\\01_个人私聊\\#\\聊天记录\\2021-11_001.md#msg-1"],
+    "expected": {
+      "targets": [{ "path": "X:\\示例归档\\01_个人私聊\\#\\聊天记录\\2021-11_001.md", "anchor": "msg-1" }],
+      "folder": null,
+      "newTab": false,
+      "selftest": null
+    }
+  },
+  {
+    "name": "filename-with-hash-and-anchor",
+    "cwd": "C:\\",
+    "existing": ["D:\\notes\\a#b.md"],
+    "args": ["D:\\notes\\a#b.md#sec"],
+    "expected": {
+      "targets": [{ "path": "D:\\notes\\a#b.md", "anchor": "sec" }],
+      "folder": null,
+      "newTab": false,
+      "selftest": null
+    }
+  },
+  {
+    "name": "relative-path-and-parent-traversal",
+    "cwd": "X:\\proj\\other",
+    "existing": ["X:\\proj\\rel dir\\doc.md"],
+    "args": ["..\\rel dir\\doc.md#x"],
+    "expected": {
+      "targets": [{ "path": "X:\\proj\\rel dir\\doc.md", "anchor": "x" }],
+      "folder": null,
+      "newTab": false,
+      "selftest": null
+    }
+  },
+  {
+    "name": "file-url-encoded-anchor",
+    "cwd": "C:\\",
+    "existing": ["X:\\示例月报\\2026-09\\月报_2026-09.md"],
+    "args": ["file:///X:/%E7%A4%BA%E4%BE%8B%E6%9C%88%E6%8A%A5/2026-09/%E6%9C%88%E6%8A%A5_2026-09.md#%E4%B8%80%E9%A1%B5"],
+    "expected": {
+      "targets": [{ "path": "X:\\示例月报\\2026-09\\月报_2026-09.md", "anchor": "一页" }],
+      "folder": null,
+      "newTab": false,
+      "selftest": null
+    }
+  },
+  {
+    "name": "missing-file-with-anchor",
+    "cwd": "C:\\",
+    "existing": [],
+    "args": ["D:\\nope\\x.md#msg-1"],
+    "expected": {
+      "targets": [{ "path": "D:\\nope\\x.md", "anchor": "msg-1", "missing": true }],
+      "folder": null,
+      "newTab": false,
+      "selftest": null
+    }
+  },
+  {
+    "name": "switches-anchor-folder-new-tab-unknown",
+    "cwd": "C:\\work",
+    "existing": ["D:\\notes\\a#b.md"],
+    "args": ["--unknown-flag", "D:\\notes\\a#b.md", "--anchor", "#sec-2", "--new-tab", "--folder", "docs"],
+    "expected": {
+      "targets": [{ "path": "D:\\notes\\a#b.md", "anchor": "sec-2" }],
+      "folder": "C:\\work\\docs",
+      "newTab": true,
+      "selftest": null
+    }
+  }
+]

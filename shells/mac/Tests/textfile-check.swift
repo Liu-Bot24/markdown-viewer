@@ -112,6 +112,51 @@ struct TextFileCheck {
             print("PASS: ELOSSY_ORIG & allowLossy")
         }
 
+        // Shared spec/vectors/textfile.json (when invoked from repo root)
+        let vecURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("spec/vectors/textfile.json")
+        if FileManager.default.fileExists(atPath: vecURL.path) {
+            let raw = try Data(contentsOf: vecURL)
+            let vectors = try JSONSerialization.jsonObject(with: raw) as! [[String: Any]]
+            for v in vectors {
+                let name = v["name"] as! String
+                let b64 = v["bytesB64"] as! String
+                let bytes = Data(base64Encoded: b64) ?? Data()
+                let sha = v["sha256"] as! String
+                check(TextFile.sha256Hex(bytes) == sha, "\(name): sha256")
+                let decSpec = v["decode"] as! [String: Any]
+                let d = TextFile.decodeText(bytes)
+                check(d.encoding == (decSpec["encoding"] as! String), "\(name): encoding got \(d.encoding)")
+                if let wantText = decSpec["text"] as? String, let gotText = d.text {
+                    check(gotText == wantText, "\(name): text mismatch")
+                }
+                if let writes = v["writes"] as? [[String: Any]] {
+                    for (i, w) in writes.enumerated() {
+                        let p = tmpDir.appendingPathComponent("vec-\(name)-\(i).md").path
+                        try bytes.write(to: URL(fileURLWithPath: p))
+                        let r = TextFile.write(
+                            path: p,
+                            text: w["text"] as! String,
+                            encoding: w["encoding"] as! String,
+                            expectHash: sha,
+                            allowConflict: false,
+                            allowLossy: (w["allowLossy"] as? Bool) ?? false
+                        )
+                        let want = w["expect"] as! String
+                        if want == "ok" {
+                            check((r["ok"] as? Bool) == true, "\(name)[\(i)]: expected ok, got \(r)")
+                            if let wb64 = w["bytesB64"] as? String, let wantBytes = Data(base64Encoded: wb64) {
+                                check(try Data(contentsOf: URL(fileURLWithPath: p)) == wantBytes, "\(name)[\(i)]: written bytes")
+                            }
+                        } else {
+                            check((r["ok"] as? Bool) == false && (r["code"] as? String) == want, "\(name)[\(i)]: expected \(want), got \(r)")
+                        }
+                    }
+                }
+            }
+            print("PASS: shared spec/vectors/textfile.json (\(vectors.count) vectors)")
+        }
+
         print("ALL TEXTFILE CHECKS PASSED")
     }
 }

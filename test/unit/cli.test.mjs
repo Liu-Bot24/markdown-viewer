@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { parseArgs, resolveTarget, userArgs } from '../../src/shared/cli.js';
+import { ROOT } from './helpers.mjs';
 
 const files = new Set(
   [
@@ -62,4 +65,13 @@ test('parseArgs: --anchor, --new-tab, unknown switches', () => {
 test('userArgs strips the executable and, in development, the app path', () => {
   assert.deepEqual(userArgs(['mdview.exe', 'a.md'], false), ['a.md']);
   assert.deepEqual(userArgs(['electron.exe', '--inspect', '.', 'a.md#x'], true), ['a.md#x']);
+});
+
+test('shared spec/vectors/cli.json vectors pass', () => {
+  const vectors = JSON.parse(fs.readFileSync(path.join(ROOT, 'spec', 'vectors', 'cli.json'), 'utf8'));
+  for (const v of vectors) {
+    const set = new Set(v.existing.map((s) => s.toLowerCase()));
+    const got = parseArgs(v.args, v.cwd, (p) => set.has(p.toLowerCase()));
+    assert.deepEqual(got, v.expected, v.name);
+  }
 });

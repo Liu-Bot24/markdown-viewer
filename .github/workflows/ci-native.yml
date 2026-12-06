@@ -1,0 +1,47 @@
+name: Native Shells CI
+
+on:
+  push:
+    branches: [main, 'refactor/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  windows-native:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: shells/win/src-tauri -> target
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:web
+      - run: npm run build:win-renderer
+      - name: Rust unit & shared vector tests
+        working-directory: shells/win/src-tauri
+        run: cargo test
+      - name: Build Windows Tauri release binary
+        working-directory: shells/win/src-tauri
+        run: cargo build --release
+
+  macos-native:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:mac-renderer
+      - name: Build Swift macOS app
+        run: npm run app:mac
+      - name: Swift TextFile check
+        run: swiftc shells/mac/Sources/MDView/TextFile.swift shells/mac/Tests/textfile-check.swift -o /tmp/textfile-check && /tmp/textfile-check

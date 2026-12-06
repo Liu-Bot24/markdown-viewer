@@ -1,0 +1,172 @@
+[
+  {
+    "name": "utf-8-roundtrip",
+    "bytesB64": "IyDmnIjmiqUgMjAyNi0xMA0KDQotIOesrOS4gOadoe+8muiLueaenPCfjY4NCi0g56ys5LqM5p2hIGBjb2RlYA0K",
+    "sha256": "d91264790b804959fbd17faba71a90a83d90487971139d44e4d08c2a63c779b6",
+    "decode": {
+      "encoding": "UTF-8",
+      "eol": "CRLF",
+      "mixed": false,
+      "text": "# 月报 2026-10\r\n\r\n- 第一条：苹果🍎\r\n- 第二条 `code`\r\n"
+    },
+    "writes": [
+      {
+        "text": "# 月报 2026-10\r\n\r\n- 第一条：苹果🍎\r\n- 第二条（已修改） `code`\r\n- 新增\r\n",
+        "encoding": "UTF-8",
+        "expect": "ok",
+        "bytesB64": "IyDmnIjmiqUgMjAyNi0xMA0KDQotIOesrOS4gOadoe+8muiLueaenPCfjY4NCi0g56ys5LqM5p2h77yI5bey5L+u5pS577yJIGBjb2RlYA0KLSDmlrDlop4NCg=="
+      }
+    ]
+  },
+  {
+    "name": "utf-8-bom-roundtrip",
+    "bytesB64": "77u/IyDmnIjmiqUgMjAyNi0xMA0KDQotIOesrOS4gOadoe+8muiLueaenPCfjY4NCi0g56ys5LqM5p2hIGBjb2RlYA0K",
+    "sha256": "ac38128664491f6bda99b84af402807e022bc47d6e7ff6300eb6af70f602d854",
+    "decode": {
+      "encoding": "UTF-8 BOM",
+      "eol": "CRLF",
+      "mixed": false,
+      "text": "# 月报 2026-10\r\n\r\n- 第一条：苹果🍎\r\n- 第二条 `code`\r\n"
+    },
+    "writes": [
+      {
+        "text": "# 月报 2026-10\r\n\r\n- 第一条：苹果🍎\r\n- 第二条（已修改） `code`\r\n- 新增\r\n",
+        "encoding": "UTF-8 BOM",
+        "expect": "ok",
+        "bytesB64": "77u/IyDmnIjmiqUgMjAyNi0xMA0KDQotIOesrOS4gOadoe+8muiLueaenPCfjY4NCi0g56ys5LqM5p2h77yI5bey5L+u5pS577yJIGBjb2RlYA0KLSDmlrDlop4NCg=="
+      }
+    ]
+  },
+  {
+    "name": "utf-16-le-roundtrip",
+    "bytesB64": "//4jACAACGelYiAAMgAwADIANgAtADEAMAANAAoADQAKAC0AIAAsewBOYWca//mCnGc82E7fDQAKAC0AIAAse4xOYWcgAGAAYwBvAGQAZQBgAA0ACgA=",
+    "sha256": "568038d4a1c38ecc78b171938db6a84b36742a8bd8e1014bd639146ddcd814e0",
+    "decode": {
+      "encoding": "UTF-16 LE",
+      "eol": "CRLF",
+      "mixed": false,
+      "text": "# 月报 2026-10\r\n\r\n- 第一条：苹果🍎\r\n- 第二条 `code`\r\n"
+    },
+    "writes": [
+      {
+        "text": "# 月报 2026-10\r\n\r\n- 第一条：苹果🍎\r\n- 第二条（已修改） `code`\r\n- 新增\r\n",
+        "encoding": "UTF-16 LE",
+        "expect": "ok",
+        "bytesB64": "//4jACAACGelYiAAMgAwADIANgAtADEAMAANAAoADQAKAC0AIAAsewBOYWca//mCnGc82E7fDQAKAC0AIAAse4xOYWcI//Jd7k85ZQn/IABgAGMAbwBkAGUAYAANAAoALQAgALBlnlgNAAoA"
+      }
+    ]
+  },
+  {
+    "name": "utf-16-be-roundtrip",
+    "bytesB64": "/v8AIwAgZwhipQAgADIAMAAyADYALQAxADAADQAKAA0ACgAtACB7LE4AZ2H/GoL5Z5zYPN9OAA0ACgAtACB7LE6MZ2EAIABgAGMAbwBkAGUAYAANAAo=",
+    "sha256": "26d13e9dd73eb8a874eacc83d7bb1fb7e3218f4ddfdab54eb4a6eeff0648b060",
+    "decode": {
+      "encoding": "UTF-16 BE",
+      "eol": "CRLF",
+      "mixed": false,
+      "text": "# 月报 2026-10\r\n\r\n- 第一条：苹果🍎\r\n- 第二条 `code`\r\n"
+    },
+    "writes": [
+      {
+        "text": "# 月报 2026-10\r\n\r\n- 第一条：苹果🍎\r\n- 第二条（已修改） `code`\r\n- 新增\r\n",
+        "encoding": "UTF-16 BE",
+        "expect": "ok",
+        "bytesB64": "/v8AIwAgZwhipQAgADIAMAAyADYALQAxADAADQAKAA0ACgAtACB7LE4AZ2H/GoL5Z5zYPN9OAA0ACgAtACB7LE6MZ2H/CF3yT+5lOf8JACAAYABjAG8AZABlAGAADQAKAC0AIGWwWJ4ADQAK"
+      }
+    ]
+  },
+  {
+    "name": "gb18030-roundtrip",
+    "bytesB64": "IyDUwrGoIDIwMjYtMTANCg0KLSC12tK7zPWjusa7ufuUObc2DQotILXatv7M9SBgY29kZWANCg==",
+    "sha256": "8f3f18127ec8bab3f7ac65ef84d26d9a44de65077615b943027c677d39b838d1",
+    "decode": {
+      "encoding": "GB18030",
+      "eol": "CRLF",
+      "mixed": false,
+      "text": "# 月报 2026-10\r\n\r\n- 第一条：苹果🍎\r\n- 第二条 `code`\r\n"
+    },
+    "writes": [
+      {
+        "text": "# 月报 2026-10\r\n\r\n- 第一条：苹果🍎\r\n- 第二条（已修改） `code`\r\n- 新增\r\n",
+        "encoding": "GB18030",
+        "expect": "ok",
+        "bytesB64": "IyDUwrGoIDIwMjYtMTANCg0KLSC12tK7zPWjusa7ufuUObc2DQotILXatv7M9aOo0tHQ3rjEo6kgYGNvZGVgDQotINDC1PYNCg=="
+      }
+    ]
+  },
+  {
+    "name": "utf-8-lf",
+    "bytesB64": "YQpiCg==",
+    "sha256": "911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2",
+    "decode": {
+      "encoding": "UTF-8",
+      "eol": "LF",
+      "mixed": false,
+      "text": "a\nb\n"
+    },
+    "writes": [
+      {
+        "text": "a\nb\nc\n",
+        "encoding": "UTF-8",
+        "expect": "ok",
+        "bytesB64": "YQpiCmMK"
+      }
+    ]
+  },
+  {
+    "name": "empty-file",
+    "bytesB64": "",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "decode": {
+      "encoding": "UTF-8",
+      "eol": "CRLF",
+      "mixed": false,
+      "text": ""
+    },
+    "writes": [
+      {
+        "text": "hello\n",
+        "encoding": "UTF-8",
+        "expect": "ok",
+        "bytesB64": "aGVsbG8K"
+      }
+    ]
+  },
+  {
+    "name": "gb18030-lossy-orig",
+    "bytesB64": "1tDOxIA=",
+    "sha256": "9e2bfaa9f9c8bafd0aaa25ddc140f2eb7632de536ded0e15335146382ccc2331",
+    "decode": {
+      "encoding": "GB18030",
+      "eol": "CRLF",
+      "mixed": false,
+      "text": "中文€"
+    },
+    "writes": [
+      {
+        "text": "中文€!",
+        "encoding": "GB18030",
+        "allowLossy": false,
+        "expect": "ELOSSY_ORIG"
+      },
+      {
+        "text": "中文€!",
+        "encoding": "GB18030",
+        "allowLossy": true,
+        "expect": "ok"
+      }
+    ]
+  },
+  {
+    "name": "mixed-eol",
+    "bytesB64": "YQ0KYgpjDQo=",
+    "sha256": "8ed8bbec5077fb468860516c340d1b5f00b0cb0129a0e33a87cf11fbf58beb4b",
+    "decode": {
+      "encoding": "UTF-8",
+      "eol": "CRLF",
+      "mixed": true,
+      "text": "a\r\nb\nc\r\n"
+    },
+    "writes": []
+  }
+]
