@@ -1,6 +1,7 @@
 // Scripted end-to-end checks, driven by the main process (--selftest spec.json).
 // Each step returns plain JSON; the main process adds screenshots and the report.
 import { sleep, nextFrame } from '../../packages/core/src/ui/util.js';
+import { resourceUrlToPath } from '../../packages/core/src/shared/paths.js';
 
 async function waitFor(fn, timeout = 15000, every = 50) {
   const t0 = performance.now();
@@ -22,9 +23,11 @@ function visibleIn(el, scroller) {
 async function probeResources(root, limit = 400) {
   // Check that local media URLs resolve through the protocol (no need to scroll them in).
   const urls = new Set();
-  for (const n of root.querySelectorAll('img[src^="mdvfile:"], video[src^="mdvfile:"], audio[src^="mdvfile:"], video[poster^="mdvfile:"]')) {
-    urls.add(n.getAttribute('src') || n.getAttribute('poster'));
-    if (n.getAttribute('poster')) urls.add(n.getAttribute('poster'));
+  for (const n of root.querySelectorAll('img[src], video[src], audio[src], video[poster]')) {
+    const src = n.getAttribute('src');
+    if (src && resourceUrlToPath(src)) urls.add(src);
+    const poster = n.getAttribute('poster');
+    if (poster && resourceUrlToPath(poster)) urls.add(poster);
   }
   const list = [...urls].slice(0, limit);
   let ok = 0;

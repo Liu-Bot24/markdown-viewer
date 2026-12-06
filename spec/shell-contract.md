@@ -46,8 +46,8 @@
 
 壳通过自定义协议为 WebView 提供前端页面及本地只读资源：
 
-- macOS：`mdvapp://app/...`
-- Windows（Tauri 2）：同源自定义协议（默认 `http://mdv.localhost/...`，或在 P3a 回退方案下资源单独走 `http://mdvfile.localhost/...`）
+- macOS：`mdvapp://app/...`（同源相对路径 `/@file/...`、/@read/...）
+- Windows（Tauri 2）：前端由 Tauri 默认资产源 `http://tauri.localhost/` 提供，本地只读文件由异步自定义协议 `mdvfile`（`http://mdvfile.localhost/@file/...`、`http://mdvfile.localhost/@read/...`）提供，携带 `Access-Control-Allow-Origin: http://tauri.localhost` 与 `Access-Control-Expose-Headers: X-Mdv-Mtime, X-Mdv-Size, X-Mdv-Hash, Content-Range, Accept-Ranges`（通过 `createBridge({ resourceBase: 'http://mdvfile.localhost' })` 无缝接入）
 
 | 路由 | 方法 | 行为 |
 |---|---|---|
