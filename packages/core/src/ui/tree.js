@@ -1,5 +1,6 @@
 // Folder tree (lazy loaded). Shows folders and Markdown files; other files optionally.
 import { h, naturalCompare, isUnder, sameFile, debounce, caps } from './util.js';
+import { isMod } from './platform.js';
 import { dirname, basename, pathKey, sepOf, isVirtualPath } from '../shared/paths.js';
 
 export class FolderTree {
@@ -105,14 +106,14 @@ export class FolderTree {
       const v = this.app.activeView;
       const shown = v && v.kind === 'folder' && sameFile(v.path, node.path);
       if (e.target.closest('.twisty')) node.open ? this.collapse(node) : this.expand(node);
-      else if (e.ctrlKey) this.app.openFolder(node.path, { newTab: true });
+      else if (isMod(e)) this.app.openFolder(node.path, { newTab: true });
       else if (!node.open) {
         this.expand(node);
         if (!shown) this.app.openFolder(node.path);
       } else if (shown) this.collapse(node);
       else this.app.openFolder(node.path);
-    } else if (node.isMd) this.app.openPath(node.path, { newTab: e.ctrlKey });
-    else this.app.openEntry(node, { newTab: e.ctrlKey });
+    } else if (node.isMd) this.app.openPath(node.path, { newTab: isMod(e) });
+    else this.app.openEntry(node, { newTab: isMod(e) });
   }
 
   async expand(node) {

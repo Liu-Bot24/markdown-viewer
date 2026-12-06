@@ -1,4 +1,5 @@
 import { $, $$, h, toast, debounce, rafThrottle, fmtSize, isUnder, sameFile, caps } from './util.js';
+import { isMod, revealLabel, shortcut, applyPlatformUI } from './platform.js';
 import { Tabs } from './tabs.js';
 import { FolderTree } from './tree.js';
 import { Outline } from './outline.js';
@@ -582,7 +583,7 @@ class App {
         return;
       }
       const inField = e.target.closest && e.target.closest('input, textarea, [contenteditable]');
-      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && !inField) {
+      if (isMod(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && !inField) {
         e.preventDefault();
         this.selectAll();
       }
@@ -627,13 +628,14 @@ class App {
     const r = await window.mdv.resolveLink(base, href);
     if (r.kind !== 'local') return;
     if (!r.exists) return toast('文件不存在：' + r.path, 'warn', 5000);
+    const mod = isMod(e);
     if (r.isDir) {
       if (inPeek) this.peek.close();
-      return this.openFolder(r.path, { newTab: newTab || e.ctrlKey });
+      return this.openFolder(r.path, { newTab: newTab || mod });
     }
     if (isMarkdownPath(r.path)) {
       const target = { path: r.path, anchor: r.anchor };
-      if (newTab || e.ctrlKey) return this.openNewTab(target, { background: e.ctrlKey && !e.shiftKey });
+      if (newTab || mod) return this.openNewTab(target, { background: mod && !e.shiftKey });
       if (isMessageAnchor(r.anchor) && this.settings.refClick !== 'jump' && !e.shiftKey && !inPeek) {
         for (const old of $$('.mdv-ref-active')) old.classList.remove('mdv-ref-active');
         a.classList.add('mdv-ref-active');
@@ -643,7 +645,7 @@ class App {
       return this.navigate(target);
     }
     if (inPeek && fileViewKind(r.path)) this.peek.close();
-    return this.openEntry({ path: r.path, isDir: false }, { newTab: newTab || e.ctrlKey });
+    return this.openEntry({ path: r.path, isDir: false }, { newTab: newTab || mod });
   }
 
   // ---------- context menus ----------
@@ -661,7 +663,7 @@ class App {
       items.push({ id: 'link-open', label: '打开链接' });
       if (link && link.exists && isMarkdownPath(link.path)) items.push({ id: 'link-tab', label: this.caps.appTabs ? '在新标签页打开' : '在新窗口打开' });
       items.push({ id: 'link-copy', label: kind === 'local' ? '复制链接目标路径' : '复制链接地址' });
-      if (link && link.exists && this.caps.fileManager) items.push({ id: 'link-reveal', label: '在资源管理器中显示目标' });
+      if (link && link.exists && this.caps.fileManager) items.push({ id: 'link-reveal', label: revealLabel('显示目标') });
       items.push({ type: 'separator' });
     }
     if (img) {
@@ -675,7 +677,7 @@ class App {
       items.push({ id: 'copy-path', label: '复制文件路径' });
       if (this.caps.copyLink && window.mdv.linkFor && window.mdv.linkFor(v.path)) items.push({ id: 'copy-link', label: '复制链接' });
       if (this.caps.fileManager) {
-        items.push({ id: 'reveal', label: '在资源管理器中显示' });
+        items.push({ id: 'reveal', label: revealLabel() });
         items.push({ id: 'open-default', label: '用默认程序打开' });
         items.push({ id: 'open-with', label: '用其他程序打开…' });
       }
@@ -741,7 +743,7 @@ class App {
       { id: 'close-others', label: '关闭其他标签页', enabled: this.tabs.tabs.length > 1 },
       { type: 'separator' },
       { id: 'copy-path', label: '复制文件路径' },
-      ...(this.caps.fileManager ? [{ id: 'reveal', label: '在资源管理器中显示' }] : []),
+      ...(this.caps.fileManager ? [{ id: 'reveal', label: revealLabel() }] : []),
     ]);
     if (id === 'close') this.tabs.close(tab);
     if (id === 'close-others') {
@@ -785,7 +787,7 @@ class App {
           { id: 'folder', label: '在正文中打开' },
           { id: 'folder-tab', label: this.caps.appTabs ? '在新标签页打开' : '在新窗口打开' },
           { id: 'root', label: '设为目录树根' },
-          ...(fm ? [{ id: 'reveal', label: '在资源管理器中打开' }] : []),
+          ...(fm ? [{ id: 'reveal', label: revealLabel('打开') }] : []),
           { id: 'copy', label: '复制路径' },
           ...(link ? [{ id: 'link', label: '复制链接' }] : []),
         ]
@@ -798,7 +800,7 @@ class App {
           ...(link ? [{ id: 'link', label: '复制链接' }] : []),
           ...(fm
             ? [
-                { id: 'reveal', label: '在资源管理器中显示' },
+                { id: 'reveal', label: revealLabel() },
                 { id: 'default', label: '用默认程序打开' },
                 { id: 'with', label: '用其他程序打开…' },
               ]
@@ -1030,14 +1032,14 @@ class App {
           ? h(
               'div.welcome-actions',
               null,
-              h('button.btn.primary', { onclick: () => window.mdv.openDialog('file') }, '打开本机文件… (Ctrl+O)'),
+              h('button.btn.primary', { onclick: () => window.mdv.openDialog('file') }, `打开本机文件… (${shortcut('Ctrl+O')})`),
               h('button.btn', { onclick: () => window.mdv.openDialog('folder') }, '打开本机文件夹…'),
             )
           : h(
               'div.welcome-actions',
               null,
-              h('button.btn.primary', { onclick: () => window.mdv.openDialog('file') }, '打开文件… (Ctrl+O)'),
-              h('button.btn', { onclick: () => window.mdv.openDialog('folder') }, '打开文件夹… (Ctrl+Shift+O)'),
+              h('button.btn.primary', { onclick: () => window.mdv.openDialog('file') }, `打开文件… (${shortcut('Ctrl+O')})`),
+              h('button.btn', { onclick: () => window.mdv.openDialog('folder') }, `打开文件夹… (${shortcut('Ctrl+Shift+O')})`),
             ),
         recent.length ? h('h3', null, '最近打开') : null,
         recent.length
@@ -1074,6 +1076,7 @@ class App {
  * hooks around init; opts.selftest(): loads the desktop self-test module.
  */
 export async function startApp(opts = {}) {
+  applyPlatformUI();
   const app = new App(opts);
   window.__mdvApp = app;
   try {

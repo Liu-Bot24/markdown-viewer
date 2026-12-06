@@ -59,8 +59,13 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         } else if let resDir = Bundle.main.resourceURL?.appendingPathComponent("renderer", isDirectory: true) {
             self.rendererDir = resDir.standardizedFileURL
         } else {
-            self.rendererDir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                .appendingPathComponent("dist/renderer", isDirectory: true).standardizedFileURL
+            let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            let macOut = cwd.appendingPathComponent("dist/renderer-mac", isDirectory: true).standardizedFileURL
+            if FileManager.default.fileExists(atPath: macOut.path) {
+                self.rendererDir = macOut
+            } else {
+                self.rendererDir = cwd.appendingPathComponent("dist/renderer", isDirectory: true).standardizedFileURL
+            }
         }
         super.init()
     }

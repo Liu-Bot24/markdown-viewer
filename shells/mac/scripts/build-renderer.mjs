@@ -1,11 +1,12 @@
-// Bundle the macOS desktop renderer (app, render worker, styles) into dist/renderer.
+// Bundle the macOS desktop renderer (app, render worker, styles) into dist/renderer-mac.
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-const root = path.resolve(import.meta.dirname, '..');
-const out = path.join(root, 'dist', 'renderer');
+const macDir = path.resolve(import.meta.dirname, '..');
+const root = path.resolve(macDir, '..', '..');
+const out = path.join(root, 'dist', 'renderer-mac');
 const require = createRequire(import.meta.url);
 const watch = process.argv.includes('--watch');
 
@@ -27,7 +28,7 @@ const common = {
 const builds = [
   {
     ...common,
-    entryPoints: { app: path.join(root, 'src/renderer/app-mac.js') },
+    entryPoints: { app: path.join(macDir, 'renderer/app-mac.js') },
     outdir: out,
     format: 'esm',
     splitting: true,
@@ -48,7 +49,7 @@ const builds = [
   },
 ];
 
-fs.copyFileSync(path.join(root, 'src/renderer/index.html'), path.join(out, 'index.html'));
+fs.copyFileSync(path.join(macDir, 'renderer/index.html'), path.join(out, 'index.html'));
 
 if (watch) {
   for (const b of builds) (await esbuild.context(b)).watch();

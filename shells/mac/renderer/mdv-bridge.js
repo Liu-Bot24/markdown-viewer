@@ -1,6 +1,6 @@
 // WKWebView bridge for macOS: exposes window.mdv matching the desktop interface.
-import { isMarkdownPath, resolveHref, setPathHooks, yearMarks } from '../../packages/core/src/shared/paths.js';
-import { naturalCompare } from '../../packages/core/src/ui/util.js';
+import { isMarkdownPath, resolveHref, setPathHooks, yearMarks } from '../../../packages/core/src/shared/paths.js';
+import { naturalCompare } from '../../../packages/core/src/ui/util.js';
 
 const LIST_PAGE = 2000;
 
@@ -76,7 +76,7 @@ export function installBridge() {
   }
 
   window.mdv = {
-    caps: { edition: 'desktop' },
+    caps: { edition: 'desktop', platform: 'mac' },
 
     getState: () => native('state:get'),
     patchState: (partial) => native('state:patch', partial),

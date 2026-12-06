@@ -66,6 +66,7 @@ export { sameFile, isUnder } from '../shared/paths.js';
 export function caps() {
   return {
     edition: 'desktop',
+    platform: 'win', // 'win' | 'mac' | 'web'
     appTabs: true, // tabs inside the app (the web uses browser tabs instead)
     fileManager: true, // reveal in Explorer, open with another program
     download: false,

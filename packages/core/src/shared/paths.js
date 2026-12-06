@@ -11,7 +11,11 @@ const WIN_DRIVE_RE = /^[a-zA-Z]:[\\/]/;
 export const LOCAL_SCHEME = 'mdvfile';
 export const APP_SCHEME = 'mdvapp';
 
-/** "/<root>/…" virtual path (web edition); "//host/…" is a UNC path, not virtual. */
+/**
+ * "/<root>/…" virtual path (web edition) or POSIX absolute path (macOS).
+ * "//host/…" is a UNC path, not virtual/POSIX. Both share '/' separators and
+ * case-sensitive pathKey comparison.
+ */
 export function isVirtualPath(p) {
   const s = String(p);
   return s.startsWith('/') && !s.startsWith('//');
@@ -63,13 +67,14 @@ function safeDecode(s) {
   }
 }
 
-/** file: URL (or URL object) -> Windows path. */
+/** file: URL (or URL object) -> local path (Windows or POSIX). */
 export function fileHrefToPath(href) {
   const u = typeof href === 'string' ? new URL(href) : href;
   const pathname = safeDecode(u.pathname);
   if (u.host) return '\\\\' + u.host + toWin(pathname);
-  // "/D:/a/b" -> "D:\a\b"
-  return toWin(pathname.replace(/^\/([a-zA-Z]:)/, '$1'));
+  // "/D:/a/b" -> "D:\a\b"; POSIX "/a/b" stays "/a/b"
+  if (/^\/[a-zA-Z]:/.test(pathname)) return toWin(pathname.slice(1));
+  return pathname;
 }
 
 /**
@@ -94,6 +99,7 @@ export function localResourceUrlToPath(url) {
   const u = new URL(url);
   const parts = u.pathname.split('/').slice(1).map(safeDecode);
   if (u.host === 'unc') return '\\\\' + parts.join('\\');
+  if (parts[0] === '') return parts.join('/');
   return parts.join('\\');
 }
 

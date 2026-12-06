@@ -259,6 +259,7 @@ export function createShim(serverState) {
   const shim = {
     caps: {
       edition: 'web',
+      platform: 'web',
       appTabs: false,
       fileManager: false,
       download: true,

@@ -29,6 +29,11 @@
   --mono: 'Cascadia Code', 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace;
 }
 
+:root[data-platform='mac'] {
+  --font: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
+  --mono: 'SF Mono', Menlo, 'Cascadia Code', 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #1e1f22;

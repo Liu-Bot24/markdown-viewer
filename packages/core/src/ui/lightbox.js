@@ -4,6 +4,7 @@
 // A click on the dark area around the media closes the viewer, like × and Esc.
 // Opened from a folder page, ‹ › and the arrow keys step through the folder.
 import { h, caps } from './util.js';
+import { revealLabel } from './platform.js';
 import { toLocalResourceUrl, basename, hasPathHooks } from '../shared/paths.js';
 
 const DRAG_PX = 4; // pointer travel beyond this is a drag, not a click
@@ -23,7 +24,7 @@ export class Lightbox {
       ...(caps().fileManager
         ? [
             h('button.btn.small', { onclick: () => this.path && window.mdv.openPath(this.path) }, '用默认程序打开'),
-            h('button.btn.small', { onclick: () => this.path && window.mdv.reveal(this.path) }, '在资源管理器中显示'),
+            h('button.btn.small', { onclick: () => this.path && window.mdv.reveal(this.path) }, revealLabel()),
           ]
         : caps().download
           ? [h('button.btn.small', { onclick: () => this.path && window.mdv.downloadPath(this.path) }, '下载原文件')]

@@ -1,6 +1,7 @@
 // Tabs, each with its own back/forward history. Recently visited documents of a
 // tab stay rendered (hidden) so going back is instant and keeps the exact position.
 import { h, toast } from './util.js';
+import { shortcut } from './platform.js';
 import { DocView } from './docview.js';
 import { FolderView, FileView } from './folderview.js';
 import { pathKey } from '../shared/paths.js';
@@ -196,7 +197,7 @@ export class Tabs {
         h(
           'span.tab-close',
           {
-            title: t.view && t.view.dirty ? '未保存 · 关闭 (Ctrl+W)' : '关闭 (Ctrl+W)',
+            title: t.view && t.view.dirty ? `未保存 · 关闭 (${shortcut('Ctrl+W')})` : `关闭 (${shortcut('Ctrl+W')})`,
             onclick: (e) => {
               e.stopPropagation();
               this.close(t);

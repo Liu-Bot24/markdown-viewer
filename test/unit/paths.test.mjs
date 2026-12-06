@@ -169,3 +169,18 @@ test('year jumps come from dated file names, after the folders, and only when mo
   assert.deepEqual(yearMarks(ents.slice(0, 3)), [], 'a single year needs no jumps');
   assert.deepEqual(yearMarks([]), []);
 });
+
+test('POSIX file URLs and localResourceUrlToPath preserve leading slash', () => {
+  assert.equal(fileHrefToPath('file:///home/alice/notes.md'), '/home/alice/notes.md');
+  assert.equal(
+    fileHrefToPath('file:///home/alice/%E4%B8%AD%E6%96%87%20%E7%9B%AE%E5%BD%95/%F0%9F%8D%8E%20note.md'),
+    '/home/alice/中文 目录/🍎 note.md',
+  );
+  assert.equal(
+    localResourceUrlToPath('mdvfile://local//home/alice/%E4%B8%AD%E6%96%87%20%E7%9B%AE%E5%BD%95/a.png'),
+    '/home/alice/中文 目录/a.png',
+  );
+  const r = resolveHref('file:///home/alice/docs/chat.md#msg-1', '/home/alice/report.md');
+  assert.equal(r.kind, 'local');
+  assert.deepEqual(r.candidates[0], { path: '/home/alice/docs/chat.md', anchor: 'msg-1' });
+});

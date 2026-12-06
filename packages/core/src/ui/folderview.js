@@ -9,6 +9,7 @@
 // FileView shows a text file as text and a web page with scripts, forms and plugins
 // off (a sandboxed frame), both read-only.
 import { h, fmtSize, rafThrottle, toast, caps } from './util.js';
+import { isMod, revealLabel } from './platform.js';
 import { decodeText } from './render-client.js';
 import { chatHomeOf } from './source.js';
 import { basename, dirname, extname, mediaKind, isMarkdownPath, fileViewKind, toLocalResourceUrl, isVirtualPath, AUDIO_EXTS } from '../shared/paths.js';
@@ -238,7 +239,7 @@ export class FolderView extends PaneView {
       const chips = [];
       for (let i = 0; i < this.dirCount; i++) {
         const e = this.entries[i];
-        chips.push(h('button.fv-chip', { title: e.path, 'data-dir': e.path, onclick: (ev) => this.openDir(e.path, ev.ctrlKey), onauxclick: (ev) => ev.button === 1 && this.openDir(e.path, true), oncontextmenu: (ev) => this.menuFor(ev, e) }, '📁 ' + e.name));
+        chips.push(h('button.fv-chip', { title: e.path, 'data-dir': e.path, onclick: (ev) => this.openDir(e.path, isMod(ev)), onauxclick: (ev) => ev.button === 1 && this.openDir(e.path, true), oncontextmenu: (ev) => this.menuFor(ev, e) }, '📁 ' + e.name));
       }
       parts.push(h('div.fv-chips', null, chips));
     }
@@ -407,7 +408,7 @@ export class FolderView extends PaneView {
     ev.preventDefault();
     const { e } = hit;
     const kind = entryKind(e);
-    newTab = newTab || ev.ctrlKey;
+    newTab = newTab || isMod(ev);
     if (kind === 'audio' && (ev.target.closest('[data-act="play"]') || !newTab)) return this.toggleAudio(e, hit.cell);
     if (kind === 'image' || kind === 'video') return this.view(hit.idx);
     this.app.openEntry(e, { newTab });
@@ -588,7 +589,7 @@ export class FileView extends PaneView {
     const actions = [];
     if (can.fileManager) {
       actions.push(h('button.btn', { onclick: () => window.mdv.openPath(this.path) }, '用默认程序打开'));
-      actions.push(h('button.btn', { onclick: () => window.mdv.reveal(this.path) }, '在资源管理器中显示'));
+      actions.push(h('button.btn', { onclick: () => window.mdv.reveal(this.path) }, revealLabel()));
     } else if (can.download) actions.push(h('button.btn', { onclick: () => window.mdv.downloadPath(this.path) }, '下载原文件'));
     this.article.replaceChildren(h('div.doc-error', null, h('h2', null, this.title), h('p.muted', null, why), h('div.fv-actions', null, actions)));
     this.renderSeq++;

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+MAC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+ROOT="$(cd "$MAC_DIR/../.." && pwd -P)"
 SRC_APP="$ROOT/dist/MD Viewer.app"
-SRC_CLI="$ROOT/bin/mdview"
+SRC_CLI="$MAC_DIR/bin/mdview"
 
 if [ ! -d "$SRC_APP" ]; then
-  echo "未找到 $SRC_APP，请先运行 npm run app 构建。" >&2
+  echo "未找到 $SRC_APP，请先运行 npm run app:mac 构建。" >&2
   exit 1
 fi
 
