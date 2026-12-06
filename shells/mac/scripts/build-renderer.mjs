@@ -1,61 +1,16 @@
 // Bundle the macOS desktop renderer (app, render worker, styles) into dist/renderer-mac.
-import * as esbuild from 'esbuild';
-import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import { buildRenderer } from '../../../packages/core/scripts/build-renderer.mjs';
 
 const macDir = path.resolve(import.meta.dirname, '..');
 const root = path.resolve(macDir, '..', '..');
-const out = path.join(root, 'dist', 'renderer-mac');
-const require = createRequire(import.meta.url);
-const watch = process.argv.includes('--watch');
-
-fs.rmSync(out, { recursive: true, force: true });
-fs.mkdirSync(out, { recursive: true });
-
-// One KaTeX copy for the whole bundle (the plugin pins an older nested version).
-const katexDir = path.dirname(require.resolve('katex/package.json'));
-const common = {
-  bundle: true,
+await buildRenderer({
+  entry: path.join(macDir, 'renderer/app-mac.js'),
+  css: path.join(root, 'packages/core/src/ui/styles/app.css'),
+  outDir: path.join(root, 'dist', 'renderer-mac'),
   target: 'safari16.4',
-  minify: !watch,
-  sourcemap: 'linked',
-  legalComments: 'none',
-  alias: { katex: katexDir },
-  logLevel: 'warning',
-};
-
-const builds = [
-  {
-    ...common,
-    entryPoints: { app: path.join(macDir, 'renderer/app-mac.js') },
-    outdir: out,
-    format: 'esm',
-    splitting: true,
-    chunkNames: 'chunks/[name]-[hash]',
+  html: {
+    platform: 'mac',
+    csp: "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' mdvapp: https: http: data: blob:; media-src 'self' mdvapp: https: http: data: blob:; font-src 'self' data:; connect-src 'self' mdvapp:; object-src 'none'; base-uri 'none'; form-action 'none'",
   },
-  {
-    ...common,
-    entryPoints: { worker: path.join(root, 'packages/core/src/render/worker.js') },
-    outdir: out,
-    format: 'esm',
-  },
-  {
-    ...common,
-    entryPoints: { app: path.join(root, 'packages/core/src/ui/styles/app.css') },
-    outdir: out,
-    loader: { '.woff2': 'file', '.woff': 'file', '.ttf': 'file' },
-    assetNames: 'fonts/[name]-[hash]',
-  },
-];
-
-fs.copyFileSync(path.join(macDir, 'renderer/index.html'), path.join(out, 'index.html'));
-
-if (watch) {
-  for (const b of builds) (await esbuild.context(b)).watch();
-  console.log('watching…');
-} else {
-  const t0 = Date.now();
-  await Promise.all(builds.map((b) => esbuild.build(b)));
-  console.log(`renderer built in ${Date.now() - t0} ms -> ${path.relative(root, out)}`);
-}
+});
