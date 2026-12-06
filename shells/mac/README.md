@@ -226,6 +226,7 @@ mdview [<路径>[#锚点] ...] [--anchor <锚点>] [--new-tab] [--folder <目录
 ```bash
 npm test                                                                                   # 单元测试（核心渲染、路径、聊天格式、README 契约）
 swiftc -O shells/mac/Sources/MDView/TextFile.swift shells/mac/Tests/textfile-check.swift -o /tmp/tfc && /tmp/tfc   # 在仓库根目录运行：Swift 编码与安全保存检查
+swiftc shells/mac/Sources/MDView/{SchemeHandler,FileOps,TextFile}.swift shells/mac/Tests/scheme-check.swift -o /tmp/schk && /tmp/schk   # 在仓库根目录运行：本地文件路由与 Range 检查
 ```
 
 ## 致谢与协议

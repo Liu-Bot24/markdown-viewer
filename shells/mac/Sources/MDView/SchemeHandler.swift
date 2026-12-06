@@ -249,7 +249,7 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         finishTask(task, id: id)
     }
 
-    private func parseRange(_ header: String, size: Int64) -> (start: Int64, end: Int64)? {
+    static func parseRange(_ header: String, size: Int64) -> (start: Int64, end: Int64)? {
         let trimmed = header.trimmingCharacters(in: .whitespaces)
         guard trimmed.lowercased().hasPrefix("bytes=") else { return nil }
         let spec = String(trimmed.dropFirst(6)).split(separator: ",", maxSplits: 1).first.map(String.init) ?? ""
@@ -307,7 +307,7 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
                 finishTask(task, id: id)
                 return
             }
-            guard let parsed = parseRange(rangeHeader, size: size) else {
+            guard let parsed = Self.parseRange(rangeHeader, size: size) else {
                 headers["Content-Range"] = "bytes */\(size)"
                 headers["Content-Length"] = "0"
                 _ = sendResponse(task, id: id, url: url, status: 416, headers: headers)

@@ -684,6 +684,32 @@ pub fn run() {
                 })
                 .build()?;
 
+            // Browser behaviour Electron does not have, switched off:
+            // - WebView2's own right-click menu where the page shows none (sidebar, status bar,
+            //   input boxes): it offers Refresh (reloading the app, dropping unsaved edits), Save as,
+            //   Print, Inspect. The app's own menus are native popups and are unaffected.
+            // - the link-URL bubble in the corner (the app's status bar already shows the link),
+            // - pinch zoom, which magnifies outside the app's own zoom setting,
+            // - autofill suggestions in the filter and find boxes.
+            #[cfg(windows)]
+            let _ = win.with_webview(|wv| unsafe {
+                use webview2_com::Microsoft::Web::WebView2::Win32::{
+                    ICoreWebView2Settings4, ICoreWebView2Settings5,
+                };
+                use windows_core::Interface;
+                if let Ok(settings) = wv.controller().CoreWebView2().and_then(|core| core.Settings()) {
+                    let _ = settings.SetAreDefaultContextMenusEnabled(false);
+                    let _ = settings.SetIsStatusBarEnabled(false);
+                    if let Ok(s4) = settings.cast::<ICoreWebView2Settings4>() {
+                        let _ = s4.SetIsGeneralAutofillEnabled(false);
+                        let _ = s4.SetIsPasswordAutosaveEnabled(false);
+                    }
+                    if let Ok(s5) = settings.cast::<ICoreWebView2Settings5>() {
+                        let _ = s5.SetIsPinchZoomEnabled(false);
+                    }
+                }
+            });
+
             let st_snap = store.snapshot();
             window::restore_bounds(&win, &st_snap, is_selftest);
             rebuild_menu(&app_handle, &store);

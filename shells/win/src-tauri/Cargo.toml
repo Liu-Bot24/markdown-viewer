@@ -6,7 +6,7 @@ description = "MD Viewer native Windows shell (Rust + Tauri 2 + WebView2)"
 
 [features]
 default = []
-selftest = ["dep:webview2-com", "dep:windows-core"]
+selftest = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -25,8 +25,9 @@ percent-encoding = "2"
 base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
-webview2-com = { version = "0.39", optional = true }
-windows-core = { version = "0.62", optional = true }
+# Already in the build through wry; used directly for WebView2 settings Tauri does not expose.
+webview2-com = "0.39"
+windows-core = "0.62"
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_Security",
