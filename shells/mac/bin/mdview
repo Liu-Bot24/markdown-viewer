@@ -1,0 +1,41 @@
+#!/bin/sh
+set -eu
+
+find_app() {
+  if [ -n "${MDVIEW_APP:-}" ] && [ -d "$MDVIEW_APP" ]; then
+    printf '%s\n' "$MDVIEW_APP"
+    return 0
+  fi
+  if [ -d "/Applications/MD Viewer.app" ]; then
+    printf '%s\n' "/Applications/MD Viewer.app"
+    return 0
+  fi
+  if [ -d "$HOME/Applications/MD Viewer.app" ]; then
+    printf '%s\n' "$HOME/Applications/MD Viewer.app"
+    return 0
+  fi
+
+  # Resolve symlinks on this script to check sibling "MD Viewer.app".
+  self="$0"
+  while [ -L "$self" ]; do
+    dir="$(cd "$(dirname "$self")" && pwd -P)"
+    target="$(readlink "$self")"
+    case "$target" in
+      /*) self="$target" ;;
+      *) self="$dir/$target" ;;
+    esac
+  done
+  script_dir="$(cd "$(dirname "$self")" && pwd -P)"
+  if [ -d "$script_dir/MD Viewer.app" ]; then
+    printf '%s\n' "$script_dir/MD Viewer.app"
+    return 0
+  fi
+  return 1
+}
+
+APP="$(find_app)" || {
+  echo "mdview: MD Viewer.app not found (set MDVIEW_APP or install to /Applications)" >&2
+  exit 1
+}
+
+exec "$APP/Contents/MacOS/mdview" --cli "$@"

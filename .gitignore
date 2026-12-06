@@ -4,6 +4,9 @@ dist/
 out/
 release/
 *.log
+.DS_Store
+shells/mac/.build/
+shells/win/src-tauri/target/
 
 # test outputs and private real-data samples (never commit chat content)
 test/output/
