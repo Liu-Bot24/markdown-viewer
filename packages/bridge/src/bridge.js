@@ -1,29 +1,44 @@
-// WKWebView bridge for macOS: exposes window.mdv matching the desktop interface.
-import { isMarkdownPath, resolveHref, setPathHooks, yearMarks } from '../../../packages/core/src/shared/paths.js';
-import { naturalCompare } from '../../../packages/core/src/ui/util.js';
+// Generic desktop bridge implementing window.mdv over a thin native transport.
+// Shared by shells/mac (WKWebView) and shells/win (Tauri 2 / WebView2).
+import { isMarkdownPath, resolveHref, setPathHooks, sepOf, yearMarks } from '../../core/src/shared/paths.js';
+import { naturalCompare } from '../../core/src/ui/util.js';
+import { encodeLocalRoute, decodeLocalRoute } from './paths-url.js';
 
 const LIST_PAGE = 2000;
 
-function encPath(p) {
-  return String(p)
-    .split('/')
-    .map((seg) => encodeURIComponent(seg))
-    .join('/');
-}
-
-function native(ch, ...args) {
-  const safeArgs = JSON.parse(JSON.stringify(args ?? []));
-  return window.webkit.messageHandlers.mdv.postMessage({ ch, args: safeArgs });
-}
-
-export function installBridge() {
+/**
+ * Install window.mdv and path hooks backed by `transport`.
+ *
+ * @param {object} opts
+ * @param {{ invoke(ch: string, args: any[]): Promise<any>, onEvent?(cb: (ch: string, payload: any) => void): void }} opts.transport
+ * @param {'win' | 'mac'} opts.platform
+ * @param {object} [opts.caps]
+ * @param {string} [opts.resourceBase] Optional origin prefix for /@file and /@read (default '' = same-origin).
+ * @param {boolean} [opts.nativeEditFallback] Use JS execCommand + native clipboard:read when shell lacks native webview cut/copy/paste.
+ */
+export function createBridge({
+  transport,
+  platform = 'win',
+  caps = {},
+  resourceBase = '',
+  nativeEditFallback = false,
+  targetWindow = typeof window !== 'undefined' ? window : null,
+  targetDocument = typeof document !== 'undefined' ? document : null,
+  fetchImpl = typeof fetch !== 'undefined' ? fetch : null,
+}) {
+  const base = resourceBase.replace(/\/+$/, '');
   const listeners = {
     'open-targets': new Set(),
     menu: new Set(),
     'file-changed': new Set(),
+    'drag-state': new Set(),
   };
 
   function emit(ch, payload) {
+    if (ch === 'drag-state' && targetDocument) {
+      const overlay = targetDocument.getElementById('drop-overlay');
+      if (overlay) overlay.classList.toggle('show', Boolean(payload && payload.over));
+    }
     const set = listeners[ch];
     if (!set) return;
     for (const h of [...set]) {
@@ -36,7 +51,8 @@ export function installBridge() {
     }
   }
 
-  window.__mdvEmit = emit;
+  if (targetWindow) targetWindow.__mdvEmit = emit;
+  if (transport.onEvent) transport.onEvent(emit);
 
   function on(ch, handler) {
     const set = listeners[ch];
@@ -44,30 +60,35 @@ export function installBridge() {
     return () => set.delete(handler);
   }
 
-  // Same-origin relative URLs (/@file/...) pass DOMPurify's URI regexp and avoid CORS issues.
+  function native(ch, ...args) {
+    return transport.invoke(ch, args);
+  }
+
+  const baseUrlObj = base ? new URL(base + '/') : null;
+
   setPathHooks({
     resourceUrl: (p) => {
-      if (typeof p !== 'string' || !p.startsWith('/') || p.startsWith('//')) return null;
-      return '/@file' + encPath(p);
+      const route = encodeLocalRoute('/@file', p);
+      return route ? base + route : null;
     },
     resourcePath: (url) => {
       if (!url) return null;
       try {
-        const u = new URL(url, location.href);
-        if (u.protocol !== location.protocol || u.host !== location.host) return null;
-        if (!u.pathname.startsWith('/@file/')) return null;
-        const rest = u.pathname.slice('/@file'.length);
-        return rest
-          .split('/')
-          .map((seg) => decodeURIComponent(seg))
-          .join('/');
+        const ref = targetWindow && targetWindow.location ? targetWindow.location.href : 'http://localhost/';
+        const u = new URL(url, ref);
+        if (baseUrlObj) {
+          if (u.protocol !== baseUrlObj.protocol || u.host !== baseUrlObj.host) return null;
+        } else if (targetWindow && targetWindow.location) {
+          if (u.protocol !== targetWindow.location.protocol || u.host !== targetWindow.location.host) return null;
+        }
+        return decodeLocalRoute('/@file', u.pathname);
       } catch {
         return null;
       }
     },
   });
 
-  // Cache sorted directory listings for paginated folder views.
+  // Cache sorted directory listings for paginated folder views (LRU of 10).
   const listCache = new Map();
   function cacheSet(key, val) {
     if (listCache.has(key)) listCache.delete(key);
@@ -75,8 +96,8 @@ export function installBridge() {
     if (listCache.size > 10) listCache.delete(listCache.keys().next().value);
   }
 
-  window.mdv = {
-    caps: { edition: 'desktop', platform: 'mac' },
+  const mdv = {
+    caps: { edition: 'desktop', platform, ...caps },
 
     getState: () => native('state:get'),
     patchState: (partial) => native('state:patch', partial),
@@ -85,9 +106,11 @@ export function installBridge() {
     ready: () => native('renderer:ready'),
 
     async readFile(p) {
+      const route = encodeLocalRoute('/@read', p);
+      if (!route) return { ok: false, code: 'ENOENT', message: 'invalid path' };
       let res;
       try {
-        res = await fetch('/@read' + encPath(p), { cache: 'no-store' });
+        res = await fetchImpl(base + route, { cache: 'no-store' });
       } catch (e) {
         return { ok: false, code: 'EIO', message: String(e?.message || e) };
       }
@@ -127,13 +150,14 @@ export function installBridge() {
       } else {
         const r = await native('fs:list', dir, details);
         if (!r || !r.ok) return { ok: false, code: (r && r.code) || 'EIO', entries: [] };
-        const base = dir.endsWith('/') ? dir : dir + '/';
+        const sep = sepOf(dir);
+        const prefix = dir.endsWith('/') || dir.endsWith('\\') ? dir : dir + sep;
         const out = [];
         for (const e of r.entries || []) {
           const isDir = !!e.isDir;
           const isMd = !isDir && isMarkdownPath(e.name);
           if (!isDir && !isMd && !opts.all) continue;
-          const item = { name: e.name, path: base + e.name, isDir, isMd };
+          const item = { name: e.name, path: prefix + e.name, isDir, isMd };
           if (details && !isDir) {
             if (e.size != null) item.size = e.size;
             if (e.mtimeMs != null) item.mtimeMs = e.mtimeMs;
@@ -166,6 +190,7 @@ export function installBridge() {
         r.candidates.map((c) => c.path),
       );
       if (Array.isArray(kinds)) {
+        // File wins over directory (e.g. a folder named '#').
         for (let i = 0; i < r.candidates.length; i++) {
           if (kinds[i] === 'file') {
             const c = r.candidates[i];
@@ -195,10 +220,34 @@ export function installBridge() {
     contextMenu: (items) => native('menu:context', items),
     ask: (opts) => native('dialog:ask', opts),
     closeWindow: () => native('win:close'),
-    editNative: (cmd) => native('edit:native', cmd),
+
+    async editNative(cmd) {
+      if (!nativeEditFallback || !targetDocument) return native('edit:native', cmd);
+      if (cmd === 'cut' || cmd === 'copy') {
+        try {
+          targetDocument.execCommand(cmd);
+        } catch {
+          /* ignore */
+        }
+        return true;
+      }
+      if (cmd === 'paste') {
+        const text = await native('clipboard:read');
+        if (typeof text === 'string' && text.length) {
+          try {
+            targetDocument.execCommand('insertText', false, text);
+          } catch {
+            /* ignore */
+          }
+        }
+        return true;
+      }
+      return false;
+    },
+
     zoomStep: (dir) => native('zoom:step', dir),
     getZoom: () => native('zoom:get'),
-    // Drag-and-drop is handled natively by the WKWebView subclass.
+    // Drag-and-drop is handled natively by WKWebView / Tauri.
     pathForFile: () => '',
 
     onOpenTargets: (h) => on('open-targets', h),
@@ -206,26 +255,34 @@ export function installBridge() {
     onFileChanged: (h) => on('file-changed', h),
   };
 
+  if (targetWindow) targetWindow.mdv = mdv;
+
   // Ctrl+Tab / Ctrl+Shift+Tab switches tabs.
-  document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
-      e.preventDefault();
-      emit('menu', { cmd: e.shiftKey ? 'prev-tab' : 'next-tab' });
-    }
-  });
+  if (targetDocument && targetDocument.addEventListener) {
+    targetDocument.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
+        e.preventDefault();
+        emit('menu', { cmd: e.shiftKey ? 'prev-tab' : 'next-tab' });
+      }
+    });
+  }
 
   // Cmd/Ctrl + wheel zooms, throttled to ~150ms.
-  let lastZoomAt = 0;
-  window.addEventListener(
-    'wheel',
-    (e) => {
-      if (!(e.metaKey || e.ctrlKey) || e.deltaY === 0) return;
-      e.preventDefault();
-      const now = Date.now();
-      if (now - lastZoomAt < 150) return;
-      lastZoomAt = now;
-      window.mdv.zoomStep(e.deltaY < 0 ? 1 : -1);
-    },
-    { passive: false },
-  );
+  if (targetWindow && targetWindow.addEventListener) {
+    let lastZoomAt = 0;
+    targetWindow.addEventListener(
+      'wheel',
+      (e) => {
+        if (!(e.metaKey || e.ctrlKey) || e.deltaY === 0) return;
+        e.preventDefault();
+        const now = Date.now();
+        if (now - lastZoomAt < 150) return;
+        lastZoomAt = now;
+        mdv.zoomStep(e.deltaY < 0 ? 1 : -1);
+      },
+      { passive: false },
+    );
+  }
+
+  return { mdv, emit };
 }

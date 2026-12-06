@@ -1,0 +1,7 @@
+{
+  "name": "@mdv/bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared window.mdv desktop bridge for native WebView shells (Swift/WKWebView and Rust/Tauri)"
+}

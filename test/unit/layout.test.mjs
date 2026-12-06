@@ -7,6 +7,7 @@ import path from 'node:path';
 
 const repo = path.resolve(import.meta.dirname, '..', '..');
 const CORE = path.join(repo, 'packages', 'core');
+const BRIDGE = path.join(repo, 'packages', 'bridge');
 const WEB = path.join(repo, 'packages', 'web');
 const DESKTOP = path.join(repo, 'src');
 
@@ -64,6 +65,16 @@ test('the web edition uses core, never the desktop sources', () => {
 
 test('the desktop edition uses core, never the web edition', () => {
   const bad = check(DESKTOP, (f, spec, target) => (target && inside(target, WEB) ? 'web edition' : null));
+  assert.deepEqual(bad, []);
+});
+
+test('bridge imports only core and never Electron, web, or Node built-ins', () => {
+  const bad = check(path.join(BRIDGE, 'src'), (_f, spec, target) => {
+    if (spec === 'electron') return 'Electron';
+    if (target && !inside(target, BRIDGE) && !inside(target, CORE)) return 'outside bridge and core';
+    if (/^node:|^(fs|path|os|crypto|child_process)$/.test(spec)) return 'Node built-in';
+    return null;
+  });
   assert.deepEqual(bad, []);
 });
 
