@@ -104,6 +104,33 @@ test('the history scan reads every commit, including ones only the reflog still 
   }
 });
 
+test('a phone-number-shaped run inside a hash is not a phone number', () => {
+  assert.deepEqual(scanText('"sha256": "9e2bfaa9f9c8bafd0aaa25ddc140f2eb7632de536ded0e13912345678ccc2331"'), []);
+  assert.deepEqual(rules('手机13912345678'), ['mainland mobile number']);
+  assert.deepEqual(rules('电话：13912345678，微信同号'), ['mainland mobile number']);
+});
+
+test('lockfiles and generated schemas skip the deny list but not the public rules', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mdv-thirdparty-'));
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, stdio: 'pipe' }).toString().trim();
+  const write = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+  };
+  try {
+    git('init', '-q', '-b', 'main');
+    write('app/Cargo.lock', 'name = "windows-gadget"\n');
+    write('app/gen/schemas/desktop-schema.json', '{"const": "allow-request-user-widget", "x": "tel 13912345678"}\n');
+    write('notes.md', 'windows-gadget\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'first');
+    const where = historyFindings(dir, ['gadget', 'widget']).findings.map((f) => `${f.where.replace(/^commit \w+:/, '')} ${f.rule}`).sort();
+    assert.deepEqual(where, ['app/gen/schemas/desktop-schema.json mainland mobile number', 'notes.md deny list']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('an ASCII deny-list term must stand alone; other scripts match anywhere', () => {
   assert.equal(scanText('a Mark here', ['mark']).length, 1);
   assert.deepEqual(scanText('Markdown and bookmark', ['mark']), []);

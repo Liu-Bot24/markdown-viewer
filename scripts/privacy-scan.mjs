@@ -26,7 +26,8 @@ export const RULES = [
   { name: 'NAS storage path', re: /\/tmp\/zfsv3\/(?!<)[^\s"'`]+|\/data_[a-z0-9]+\/[^\s"'`]+/g },
   { name: 'private IPv4 address', re: /\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/g },
   { name: 'e-mail address', re: /\b(?![a-z]@[a-z]\.[a-z]{2,3}\b)[A-Za-z0-9._%+-]+@(?!(?:[A-Za-z0-9-]+\.)*example\.(?:com|org|net)\b|anthropic\.com\b|users\.noreply\.github\.com\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
-  { name: 'mainland mobile number', re: /(?<![\d.])1[3-9]\d{9}(?!\d)/g },
+  // not inside a hex run such as a sha256 hash
+  { name: 'mainland mobile number', re: /(?<![\d.]|[0-9A-Fa-f]{8})1[3-9]\d{9}(?!\d|[0-9A-Fa-f]{8})/g },
   { name: 'WeChat account id', re: /\bwxid_(?!test|x+\b|<|[a-z]*peer\d*\b|(?:zhangsan|lisi|wangwu)\b)[a-z0-9]{6,}\b/gi },
   { name: 'chatroom id', re: /\b\d{8,}@chatroom\b/g },
   { name: 'access token', re: /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{24,}|xox[abpr]-[A-Za-z0-9-]{20,}|AKIA[0-9A-Z]{16})\b/g },
@@ -101,6 +102,13 @@ function report(where, findings) {
 // files that document the rules themselves
 const SELF = new Set(['scripts/privacy-scan.mjs', 'test/unit/privacy-scan.test.mjs']);
 
+/**
+ * Lockfiles and generated schemas hold only third-party package and permission names: a deny-list
+ * term that is also an ordinary English word hits them by accident. Their contents are checked
+ * against the public rules only; their paths are scanned as usual.
+ */
+export const isThirdPartyListing = (rel) => /(?:^|\/)Cargo\.lock$|(?:^|\/)gen\/schemas\//.test(rel.replace(/\\/g, '/'));
+
 function scanWorktree(terms, files) {
   const list = files.length ? files : execFileSync('git', ['ls-files', '-z'], { cwd: root }).toString().split('\0').filter(Boolean);
   let n = 0;
@@ -110,7 +118,8 @@ function scanWorktree(terms, files) {
     if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) continue;
     n += report(rel, scanText(rel + '\n', terms).map((f) => ({ ...f, line: 0 })));
     const buf = fs.readFileSync(p);
-    if (isText(buf)) n += report(rel, scanText(buf.toString('utf8'), terms).filter((f) => !self || f.rule === 'deny list'));
+    const contentTerms = isThirdPartyListing(rel) ? [] : terms;
+    if (isText(buf)) n += report(rel, scanText(buf.toString('utf8'), contentTerms).filter((f) => !self || f.rule === 'deny list'));
   }
   return n;
 }
@@ -146,9 +155,13 @@ export function historyFindings(dir, terms = []) {
       }
       if (type !== 'blob') continue;
       const self = SELF.has(rel);
+      const thirdParty = isThirdPartyListing(rel);
       const b = blobs.get(id);
-      if (!b) blobs.set(id, { where: `${at}:${rel}`, self });
-      else if (b.self && !self) Object.assign(b, { where: `${at}:${rel}`, self: false });
+      if (!b) blobs.set(id, { where: `${at}:${rel}`, self, thirdParty });
+      else {
+        if (b.self && !self) Object.assign(b, { where: `${at}:${rel}`, self: false });
+        if (!thirdParty) b.thirdParty = false; // the same content anywhere else gets the full scan
+      }
     }
   }
   const ids = [...blobs.keys()];
@@ -161,7 +174,7 @@ export function historyFindings(dir, terms = []) {
     i = nl + 2 + size;
     if (!isText(buf)) continue;
     const b = blobs.get(id);
-    const list = scanText(buf.toString('utf8'), terms);
+    const list = scanText(buf.toString('utf8'), b.thirdParty ? [] : terms);
     add(b.where, b.self ? list.filter((f) => f.rule === 'deny list') : list);
   }
   return { commits: commits.length, versions: ids.length, findings };
