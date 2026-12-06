@@ -94,5 +94,29 @@
       "newTab": true,
       "selftest": null
     }
+  },
+  {
+    "name": "absolute-path-with-dotdot",
+    "cwd": "C:\\",
+    "existing": ["X:\\notes\\b.md"],
+    "args": ["X:\\notes\\sub\\..\\b.md"],
+    "expected": {
+      "targets": [{ "path": "X:\\notes\\b.md", "anchor": "" }],
+      "folder": null,
+      "newTab": false,
+      "selftest": null
+    }
+  },
+  {
+    "name": "file-url-unc-four-slashes",
+    "cwd": "C:\\",
+    "existing": ["\\\\nas\\share\\note.md"],
+    "args": ["file:////nas/share/note.md"],
+    "expected": {
+      "targets": [{ "path": "\\\\nas\\share\\note.md", "anchor": "" }],
+      "folder": null,
+      "newTab": false,
+      "selftest": null
+    }
   }
 ]

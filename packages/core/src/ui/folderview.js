@@ -576,7 +576,10 @@ export class FileView extends PaneView {
     const src = origin && origin !== 'null' ? ' ' + origin : '';
     const csp = `default-src 'none'; img-src data:${src}; media-src${src || " 'none'"}; style-src 'unsafe-inline'; font-src data:`;
     const headExtra = `<meta http-equiv="Content-Security-Policy" content="${csp}"><base href="${baseHref.replace(/"/g, '&quot;')}">`;
-    const doc = /<head[^>]*>/i.test(text) ? text.replace(/<head[^>]*>/i, (m) => m + headExtra) : headExtra + text;
+    // Skip HTML comments and require a real <head> tag (never <header> or <!-- <head> -->).
+    let injected = false;
+    const replaced = text.replace(/<!--[\s\S]*?-->|<head(?:\s[^>]*)?>/gi, (m) => (!injected && m[1] !== '!' ? ((injected = true), m + headExtra) : m));
+    const doc = injected ? replaced : headExtra + text;
     const frame = h('iframe.fv-html', { sandbox: '', referrerpolicy: 'no-referrer', title: this.title });
     frame.srcdoc = doc;
     this.article.replaceChildren(frame);

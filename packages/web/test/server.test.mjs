@@ -277,6 +277,9 @@ test('MDV_AUTH=on: nothing is reachable before logging in', async () => {
     assert.match(cookie, /SameSite=Strict/);
     const c = cookie.split(';')[0];
     assert.equal((await s2.f('/api/state', { headers: { Cookie: c } })).status, 200);
+    // a malformed cookie from some other app on the same host neither breaks the request nor the login
+    assert.equal((await s2.f('/api/state', { headers: { Cookie: 'other=%E0%A4%A' } })).status, 401);
+    assert.equal((await s2.f('/api/state', { headers: { Cookie: 'other=%E0%A4%A; ' + c } })).status, 200);
     await s2.f('/api/logout', { method: 'POST', headers: { Cookie: c } });
     assert.equal((await s2.f('/api/state', { headers: { Cookie: c } })).status, 401);
   } finally {

@@ -8,7 +8,20 @@
 import { hashSplitCandidates, fileHrefToPath, isAbsoluteWinPath, toWin } from '../../packages/core/src/shared/paths.js';
 
 function joinWin(cwd, p) {
-  if (isAbsoluteWinPath(p)) return toWin(p);
+  if (isAbsoluteWinPath(p)) {
+    const w = toWin(p);
+    const unc = w.startsWith('\\\\');
+    const minLen = unc ? 2 : 1;
+    const parts = [];
+    for (const seg of (unc ? w.slice(2) : w).split('\\')) {
+      if (seg === '' || seg === '.') continue;
+      if (seg === '..') {
+        if (parts.length > minLen) parts.pop();
+      } else parts.push(seg);
+    }
+    if (unc) return '\\\\' + parts.join('\\');
+    return parts.length === 1 ? parts[0] + '\\' : parts.join('\\');
+  }
   const parts = toWin(cwd).replace(/\\+$/, '').split('\\');
   for (const seg of toWin(p).split('\\')) {
     if (seg === '' || seg === '.') continue;

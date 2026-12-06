@@ -7,12 +7,32 @@
 // the time the first; everything between is the sender.
 
 export const MSG_ANCHOR_PREFIX = '<a id="msg-';
-const CHAT_PROBE_RE = /^<a id="msg-[0-9a-zA-Z]+"><\/a>\r?\n### \d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})? · /m;
+const CHAT_PROBE_RE = /^<a id="msg-[0-9a-zA-Z]+"><\/a>\r?\n### \d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})? · /gm;
+const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
 const TIME_RE = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)$/;
 
-/** Cheap check on raw Markdown: does this look like an archive chat export? */
+/**
+ * Cheap check on raw Markdown: does this look like an archive chat export? A message
+ * heading inside a fenced code block (a document quoting the format) does not count.
+ * Only the text before each candidate is scanned for fences, so a real export, whose
+ * first message starts near the top, costs one regex match.
+ */
 export function isChatMarkdown(text) {
-  return CHAT_PROBE_RE.test(text.length > 200000 ? text.slice(0, 200000) : text);
+  const sample = text.length > 200000 ? text.slice(0, 200000) : text;
+  CHAT_PROBE_RE.lastIndex = 0;
+  let fence = '';
+  let from = 0;
+  for (let m; (m = CHAT_PROBE_RE.exec(sample)); ) {
+    for (const line of sample.slice(from, m.index).split(/\r\n|\n|\r/)) {
+      const f = FENCE_RE.exec(line);
+      if (!f) continue;
+      if (!fence) fence = f[1][0];
+      else if (f[1][0] === fence && line.trim().length === f[1].length) fence = '';
+    }
+    if (!fence) return true;
+    from = m.index;
+  }
+  return false;
 }
 
 export function isMessageAnchor(id) {
@@ -71,7 +91,8 @@ export function extractMessageWindow(text, anchorId, before = 4, after = 4) {
   if (target === -1) return { found: false, title, markdown: '', index: -1, count: 0 };
   const starts = [];
   for (let i = text.indexOf(MSG_ANCHOR_PREFIX); i !== -1; i = text.indexOf(MSG_ANCHOR_PREFIX, i + 1)) {
-    if (i === 0 || text[i - 1] === '\n') starts.push(i);
+    const prev = i > 0 ? text.charCodeAt(i - 1) : 0;
+    if (i === 0 || prev === 10 || prev === 13 || (i === 1 && prev === 0xfeff)) starts.push(i);
   }
   let k = starts.indexOf(target);
   if (k === -1) {

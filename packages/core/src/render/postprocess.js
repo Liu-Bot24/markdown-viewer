@@ -304,5 +304,6 @@ export function postprocess(root, ctx) {
 
 /** Mark a learned self id on an already processed document. */
 export function applySelfId(root, id) {
-  for (const s of root.querySelectorAll(`section.mdv-msg[data-sender-id="${id.replace(/"/g, '\\"')}"]`)) s.classList.add('mdv-self');
+  const esc = String(id).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  for (const s of root.querySelectorAll(`section.mdv-msg[data-sender-id="${esc}"]`)) s.classList.add('mdv-self');
 }

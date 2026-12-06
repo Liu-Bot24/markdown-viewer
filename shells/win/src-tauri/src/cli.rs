@@ -38,7 +38,23 @@ fn is_absolute_win_path(p: &str) -> bool {
 
 pub fn join_win(cwd: &str, p: &str) -> String {
     if is_absolute_win_path(p) {
-        return to_win(p);
+        let w = to_win(p);
+        if let Some(rest) = w.strip_prefix("\\\\") {
+            let mut parts: Vec<&str> = Vec::new();
+            for seg in rest.split('\\') {
+                if seg.is_empty() || seg == "." { continue; }
+                if seg == ".." { if parts.len() > 2 { parts.pop(); } }
+                else { parts.push(seg); }
+            }
+            return format!("\\\\{}", parts.join("\\"));
+        }
+        let mut parts: Vec<&str> = Vec::new();
+        for seg in w.split('\\') {
+            if seg.is_empty() || seg == "." { continue; }
+            if seg == ".." { if parts.len() > 1 { parts.pop(); } }
+            else { parts.push(seg); }
+        }
+        return if parts.len() == 1 { format!("{}\\", parts[0]) } else { parts.join("\\") };
     }
     let cwd_win = to_win(cwd);
     let trimmed = cwd_win.trim_end_matches('\\');
@@ -95,6 +111,9 @@ fn file_url_to_path(raw: &str) -> Option<String> {
                 && pathname.as_bytes()[2] == b':'
             {
                 return Some(to_win(&pathname[1..]));
+            }
+            if pathname.starts_with("//") {
+                return Some(to_win(&pathname));
             }
             return Some(pathname);
         }

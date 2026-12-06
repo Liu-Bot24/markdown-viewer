@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseMessageHeading, parseSenderLine, extractMessageWindow, isChatMarkdown, isMessageAnchor } from '../../packages/core/src/shared/chat.js';
+import { applySelfId } from '../../packages/core/src/render/postprocess.js';
 import { FIXTURES, ROOT, renderDoc } from './helpers.mjs';
 
 const CHAT = path.join(FIXTURES, 'wechat', '聊天记录归档', '01_个人私聊', '测试 联系人🍎', '聊天记录', '2026-09_001.md');
@@ -31,11 +32,25 @@ test('the header\'s 我： line names me, also in a group chat', () => {
   const r = renderDoc(doc, path.join(ROOT, 'test', 'output', '群', 'x.md'));
   assert.equal(r.pp.chat.selfCandidate, 'my_id');
   assert.deepEqual([...r.root.querySelectorAll('section.mdv-msg')].map((s) => s.getAttribute('data-sender-id')), ['zs', 'ls', 'my_id']);
+  // marking a learned self id: quotes and backslashes in the id are escaped, not parsed
+  for (const id of ['my_id', 'a"b', 'a\\', 'a\\"]']) {
+    assert.doesNotThrow(() => applySelfId(r.root, id), id);
+  }
+  applySelfId(r.root, 'my_id');
+  assert.deepEqual([...r.root.querySelectorAll('section.mdv-self')].map((s) => s.getAttribute('data-sender-id')), ['my_id']);
 });
 
 test('chat document detection', () => {
   assert.ok(isChatMarkdown(fs.readFileSync(CHAT, 'utf8')));
   assert.ok(!isChatMarkdown('# 普通文档\n\n<a id="x"></a>\n### 标题\n'));
+  // a document quoting the format inside a code fence is not a chat export
+  const msg = '<a id="msg-1"></a>\n### 2026-09-01 10:00:00 · 甲 · 文本\n\n> 在\n';
+  assert.ok(!isChatMarkdown('# 格式说明\n\n```markdown\n' + msg + '```\n'));
+  assert.ok(!isChatMarkdown('# 格式说明\n\n~~~\n' + msg + '~~~\n'));
+  assert.ok(isChatMarkdown('# 格式说明\n\n````md\n' + msg + '````\n\n' + msg));
+  assert.ok(isChatMarkdown(msg.replace(/\n/g, '\r\n')));
+  // repeated calls give the same answer (the probe keeps no state between calls)
+  for (let i = 0; i < 3; i++) assert.ok(isChatMarkdown(msg) && !isChatMarkdown('```\n' + msg));
   assert.ok(isMessageAnchor('msg-b8945ac9b79f0220fceafb2d'));
   assert.ok(!isMessageAnchor('一页速览'));
 });

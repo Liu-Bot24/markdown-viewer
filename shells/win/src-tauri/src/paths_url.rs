@@ -16,7 +16,7 @@ pub fn decode_local_route(prefix: &str, raw_path: &str) -> Option<String> {
     let mut segs: Vec<String> = Vec::new();
     for raw in rest.split('/') {
         let dec = percent_decode_str(raw).decode_utf8().ok()?.into_owned();
-        if dec == ".." {
+        if dec == ".." || dec.contains('/') || dec.contains('\\') || dec.contains('\0') {
             return None;
         }
         segs.push(dec);
@@ -73,5 +73,8 @@ mod tests {
         assert_eq!(decode_local_route("/@file", "/@file/D%3A/%2e%2e/secret"), None);
         assert_eq!(decode_local_route("/@file", "/@file/@unc/onlyhost"), None);
         assert_eq!(decode_local_route("/@file", "/@other/D%3A/a.md"), None);
+        assert_eq!(decode_local_route("/@file", "/@file/D%3A/foo/..%5C..%5Csecret.txt"), None);
+        assert_eq!(decode_local_route("/@file", "/@file/D%3A/foo/a%2Fb"), None);
+        assert_eq!(decode_local_route("/@file", "/@file/D%3A/foo/%00bar"), None);
     }
 }
