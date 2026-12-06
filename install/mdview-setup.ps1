@@ -5,7 +5,7 @@
 .DESCRIPTION
   Subcommands:
     install [source] [-AddToPath] [-Associate]
-        Copy the packaged app (default: ..\out\mdview-win32-x64) to
+        Copy the packaged app (default: ..\out\mdview-win-x64) to
         %LOCALAPPDATA%\Programs\mdview, register mdview.exe under App Paths,
         and create desktop and Start menu shortcuts.
         -AddToPath  add the install folder to the user PATH (so `mdview` works in any shell)
@@ -75,7 +75,7 @@ function Stop-Running {
 
 switch ($Command) {
   'install' {
-    if (-not $Source) { $Source = Join-Path $RepoRoot 'out\mdview-win32-x64' }
+    if (-not $Source) { $Source = Join-Path $RepoRoot 'out\mdview-win-x64' }
     if (-not (Test-Path -LiteralPath (Join-Path $Source 'mdview.exe'))) { throw "mdview.exe not found in $Source (run: npm run package)" }
     Stop-Running
     if (Test-Path -LiteralPath $InstallDir) { Remove-ToRecycleBin $InstallDir }
@@ -130,7 +130,7 @@ switch ($Command) {
   }
 
   'shortcut' {
-    $target = if ($Source) { (Resolve-Path -LiteralPath $Source).Path } else { Join-Path $RepoRoot 'out\mdview-win32-x64\mdview.exe' }
+    $target = if ($Source) { (Resolve-Path -LiteralPath $Source).Path } else { Join-Path $RepoRoot 'out\mdview-win-x64\mdview.exe' }
     if (-not (Test-Path -LiteralPath $target)) { throw "not found: $target (run: npm run package)" }
     New-Shortcut $DesktopLink $target
   }

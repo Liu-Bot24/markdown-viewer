@@ -3,8 +3,8 @@
 Measure startup latency and process-tree memory for MD Viewer (Electron or Tauri).
 
 .EXAMPLE
-pwsh -File scripts/measure.ps1 -Exe out\mdview-win32-x64\mdview.exe
-pwsh -File scripts/measure.ps1 -Exe out\mdview-win32-x64\mdview.exe -Target test\fixtures\large\big-generic.md -SettleSec 5
+pwsh -File scripts/measure.ps1 -Exe out\mdview-win-x64\mdview.exe
+pwsh -File scripts/measure.ps1 -Exe out\mdview-win-x64\mdview.exe -Target test\fixtures\large\big-generic.md -SettleSec 5
 #>
 param(
   [Parameter(Mandatory = $true)]

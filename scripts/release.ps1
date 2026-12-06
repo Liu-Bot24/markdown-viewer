@@ -3,8 +3,8 @@
   Build the Windows release: release\MDViewer-<version>-Setup.exe and release\MDViewer-<version>-Portable.zip.
 
 .DESCRIPTION
-  Packages the app (npm run package), compiles install\mdview.iss with Inno Setup 6, and zips the
-  packaged folder as "MD Viewer\" for the portable download. The version comes from package.json.
+  Builds the Windows app (npm run package: renderer + Tauri release binary), compiles install\mdview.iss
+  with Inno Setup 6, and zips the packaged folder as "MD Viewer\" for the portable download. The version comes from package.json.
   ISCC.exe is looked up on PATH, then in the usual per-user and machine-wide Inno Setup 6 folders.
 
 .EXAMPLE
@@ -38,7 +38,7 @@ try {
   $named = Join-Path $stage 'MD Viewer'
   if (Test-Path -LiteralPath $stage) { [IO.Directory]::Delete($stage, $true) }
   New-Item -ItemType Directory -Force -Path $named | Out-Null
-  Copy-Item -Path (Join-Path $root 'out\mdview-win32-x64\*') -Destination $named -Recurse
+  Copy-Item -Path (Join-Path $root 'out\mdview-win-x64\*') -Destination $named -Recurse
   $zip = Join-Path $out "MDViewer-$version-Portable.zip"
   if (Test-Path -LiteralPath $zip) { [IO.File]::Delete($zip) }
   Add-Type -AssemblyName System.IO.Compression.FileSystem
