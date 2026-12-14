@@ -4,7 +4,7 @@
   --bubble: #f1f3f5;
   --bubble-self: #d8ecff;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --bubble: #2b2e33;
     --bubble-self: #1f3a5c;

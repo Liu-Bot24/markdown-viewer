@@ -460,7 +460,7 @@ a[data-mdv-consumed] {
 .hljs-strong {
   font-weight: 600;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   .hljs-comment,
   .hljs-quote {
     color: #8b949e;

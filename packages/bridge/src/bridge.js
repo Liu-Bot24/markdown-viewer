@@ -264,6 +264,9 @@ export function createBridge({
     contextMenu: (items) => native('menu:context', items),
     ask: (opts) => native('dialog:ask', opts),
     closeWindow: () => native('win:close'),
+    // Asks where to save, then prints the page with its print styles to that PDF file.
+    // Resolves { ok, path } | { ok: false, code: 'ECANCELED' | 'EIO', message }.
+    exportPdf: (opts) => native('pdf:export', opts),
 
     async editNative(cmd) {
       if (!nativeEditFallback || !targetDocument) return native('edit:native', cmd);

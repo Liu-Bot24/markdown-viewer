@@ -1,8 +1,10 @@
+mod cdp;
 mod cli;
 mod dialogs;
 mod fsops;
 mod menu;
 mod paths_url;
+mod pdf;
 mod protocol;
 #[cfg(feature = "selftest")]
 mod selftest;
@@ -473,6 +475,32 @@ async fn mdv(
             .await
             .unwrap_or(0);
             Ok(json!(idx))
+        }
+
+        "pdf:export" => {
+            let opts = args.first().cloned().unwrap_or(Value::Null);
+            let name = opts
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("文档.pdf")
+                .to_string();
+            let dir = opts.get("dir").and_then(|v| v.as_str()).map(str::to_string);
+            let Some(win) = app.get_webview_window("main") else {
+                return Ok(json!({ "ok": false, "code": "EIO", "message": "no window" }));
+            };
+            let hwnd = window::hwnd_of(&win);
+            let res = tauri::async_runtime::spawn_blocking(move || {
+                let Some(path) = dialogs::save_pdf_dialog(hwnd, dir.as_deref(), &name) else {
+                    return json!({ "ok": false, "code": "ECANCELED" });
+                };
+                match pdf::print_to_file(&win, &path) {
+                    Ok(()) => json!({ "ok": true, "path": path.to_string_lossy() }),
+                    Err(e) => json!({ "ok": false, "code": "EIO", "message": e }),
+                }
+            })
+            .await
+            .unwrap_or_else(|e| json!({ "ok": false, "code": "EIO", "message": e.to_string() }));
+            Ok(res)
         }
 
         "menu:keys" => Ok(json!(menu::page_keys())),

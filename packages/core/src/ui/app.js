@@ -587,6 +587,12 @@ class App {
         e.preventDefault();
         this.selectAll();
       }
+      // In a browser, Ctrl+P prints through the same preparation as the menu command; the
+      // desktop shells route it through their menus.
+      if (!window.mdv.exportPdf && isMod(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        this.exportPdf();
+      }
       if (!window.mdv.historyBack && e.key === 'BrowserBack') this.tabs.back();
       if (!window.mdv.historyBack && e.key === 'BrowserForward') this.tabs.forward();
     });
@@ -682,6 +688,7 @@ class App {
         items.push({ id: 'open-with', label: '用其他程序打开…' });
       }
       if (this.caps.download) items.push({ id: 'download', label: '下载原文件' });
+      if (v.kind === 'doc') items.push({ id: 'export-pdf', label: window.mdv.exportPdf ? '导出为 PDF…' : '打印 / 存为 PDF…' });
     }
     const id = await window.mdv.contextMenu(items);
     if (!id) return;
@@ -821,6 +828,35 @@ class App {
     if (id === 'with') window.mdv.openWith(node.path);
   }
 
+  /**
+   * Save the active document as a PDF laid out as it reads now: reading mode, or the chat view
+   * for a chat export (the print styles in app.css). Without a native exporter (the browser
+   * edition) the browser's print dialog does it.
+   */
+  async exportPdf() {
+    const v = this.activeView;
+    if (!v || v.kind !== 'doc' || v.error || !v.meta) {
+      toast('先打开一个 Markdown 文档再导出', 'warn');
+      return;
+    }
+    if (this.exporting) return;
+    this.exporting = true;
+    try {
+      await v.prepareForPrint();
+      if (!window.mdv.exportPdf) {
+        window.print();
+        return;
+      }
+      const stem = v.title.replace(/\.[^.]+$/, '') || v.title;
+      const r = await window.mdv.exportPdf({ name: stem + '.pdf', dir: dirname(v.path) });
+      if (!r || r.code === 'ECANCELED') return;
+      if (r.ok) toast(`已导出 ${basename(r.path)}`, 'info', 5000);
+      else toast(`导出 PDF 失败：${r.message || r.code || '未知错误'}`, 'warn', 8000);
+    } finally {
+      this.exporting = false;
+    }
+  }
+
   // ---------- commands (menu + context menu) ----------
   /** The active document's editor, when it is open and should receive editing commands. */
   get commandEditor() {
@@ -886,6 +922,9 @@ class App {
         break;
       case 'copy-path':
         if (v) window.mdv.copyText(v.path).then(() => toast('已复制路径'));
+        break;
+      case 'export-pdf':
+        this.exportPdf();
         break;
       case 'reveal':
         if (v) window.mdv.reveal(v.path);

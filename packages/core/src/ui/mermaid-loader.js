@@ -38,6 +38,11 @@ async function renderOne(pre) {
   }
 }
 
+/** Render every diagram in `root` that has not been rendered yet (printing needs them all). */
+export function renderAllMermaid(root) {
+  return Promise.all([...root.querySelectorAll('pre.mdv-mermaid')].map(renderOne));
+}
+
 export function observeMermaid(scroller, blocks) {
   if (!blocks.length) return null;
   const io = new IntersectionObserver(

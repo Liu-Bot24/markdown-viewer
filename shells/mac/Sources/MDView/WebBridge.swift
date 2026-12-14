@@ -254,6 +254,16 @@ final class WebBridge: NSObject, WKScriptMessageHandlerWithReply {
             let opts = (args.first as? [String: Any]) ?? [:]
             showAskDialog(opts: opts, window: delegate.window, reply: reply)
 
+        case "pdf:export":
+            let opts = (args.first as? [String: Any]) ?? [:]
+            guard let wv = delegate.webView else {
+                reply(["ok": false, "code": "EIO", "message": "no web view"], nil)
+                return
+            }
+            PdfExport.run(webView: wv, window: delegate.window,
+                          name: (opts["name"] as? String) ?? "文档.pdf",
+                          dir: opts["dir"] as? String, reply: reply)
+
         case "win:close":
             delegate.approveAndClose()
             reply(true, nil)

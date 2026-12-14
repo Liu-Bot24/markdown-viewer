@@ -59,6 +59,35 @@ pub fn open_folder_dialog(parent_hwnd: Option<isize>) -> Option<PathBuf> {
     dlg.pick_folder()
 }
 
+/// Where to save an exported PDF; always ends in `.pdf`. None when cancelled.
+pub fn save_pdf_dialog(parent_hwnd: Option<isize>, dir: Option<&str>, name: &str) -> Option<PathBuf> {
+    let mut dlg = rfd::FileDialog::new()
+        .set_title("导出为 PDF")
+        .add_filter("PDF 文档", &["pdf"])
+        .set_file_name(name);
+    if let Some(d) = dir.filter(|d| std::path::Path::new(d).is_dir()) {
+        dlg = dlg.set_directory(d);
+    }
+    #[cfg(windows)]
+    if let Some(owner) = make_owner(parent_hwnd) {
+        dlg = dlg.set_parent(&owner);
+    }
+    #[cfg(not(windows))]
+    let _ = parent_hwnd;
+    let p = dlg.save_file()?;
+    let is_pdf = p
+        .extension()
+        .map(|e| e.to_string_lossy().eq_ignore_ascii_case("pdf"))
+        .unwrap_or(false);
+    Some(if is_pdf {
+        p
+    } else {
+        let mut s = p.into_os_string();
+        s.push(".pdf");
+        PathBuf::from(s)
+    })
+}
+
 #[cfg(windows)]
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()

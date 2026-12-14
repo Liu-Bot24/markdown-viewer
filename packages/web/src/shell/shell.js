@@ -69,6 +69,7 @@ export class WebShell {
       { id: 'export', label: '导出副本', hint: 'Ctrl+S', enabled: !!(v && v.editor && v.editing) },
       { id: 'overwrite', label: '覆盖服务器上的原文件…', enabled: !!canOverwrite },
       { id: 'copy-link', label: '复制链接', enabled: !!onServer },
+      { id: 'print', label: '打印 / 存为 PDF…', hint: 'Ctrl+P', enabled: !!(v && v.kind === 'doc' && !v.error) },
       { type: 'separator' },
       { id: 'chat', label: '聊天视图', checked: !!s.chatView },
       { id: 'inline', label: '内联显示媒体链接', checked: !!s.inlineMedia },
@@ -95,6 +96,8 @@ export class WebShell {
         return app.saveActive();
       case 'overwrite':
         return this.overwrite(v);
+      case 'print':
+        return app.exportPdf();
       case 'copy-link':
         return copyText(this.shim.linkFor(v.path, v.target || '')).then((ok) => toast(ok ? '已复制链接' : '无法复制', ok ? 'info' : 'warn'));
       case 'chat':

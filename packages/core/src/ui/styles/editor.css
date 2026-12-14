@@ -12,7 +12,7 @@
   --tok-meta: #8c959f;
   --tok-list: #cf222e;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --editor-active-line: rgba(255, 255, 255, 0.04);
     --editor-selection: rgba(76, 155, 255, 0.32);

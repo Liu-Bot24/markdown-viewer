@@ -28,6 +28,8 @@ try {
   node scripts\make-folder-spec.mjs
   & $exe --selftest test\selftest\folder.json
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  & $exe --selftest test\selftest\pdf.json
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   node scripts\cli-e2e.mjs $exe
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {

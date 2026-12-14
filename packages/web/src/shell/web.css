@@ -460,3 +460,17 @@ body.phone .markdown-body {
 body.phone .lightbox img {
   touch-action: pinch-zoom;
 }
+
+/* printing (app.css has the rest): the browser edition's own panels and overlays stay off paper */
+@media print {
+  #search-panel,
+  #drawer-scrim,
+  .web-menu-backdrop,
+  .web-menu,
+  .dlg-overlay {
+    display: none !important;
+  }
+  body.phone .markdown-body {
+    padding: 0;
+  }
+}

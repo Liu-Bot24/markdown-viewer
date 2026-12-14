@@ -34,7 +34,7 @@
   --mono: 'SF Mono', Menlo, 'Cascadia Code', 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --bg: #1e1f22;
     --bg-soft: #26282c;
@@ -477,7 +477,7 @@ body.outline-unused #btn-outline {
   font-size: 13px;
   border-bottom: 1px solid #ffe69c;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   .banner-warn {
     background: #3d3214;
     color: #f1d78a;
@@ -1229,4 +1229,134 @@ body.outline-unused #btn-outline {
   padding: 16px;
   overflow: auto;
   z-index: 100;
+}
+
+/* Printing and PDF export: only the active document, laid out as in reading mode (or the chat
+   view for a chat export), in the light palette whatever the window's theme. Colours come from
+   the light :root values because every dark palette is limited to `screen`. */
+@page {
+  size: A4;
+  margin: 16mm 15mm 18mm;
+  @bottom-center {
+    content: counter(page) ' / ' counter(pages);
+    font-family: var(--font);
+    font-size: 9pt;
+    color: #8c959f;
+  }
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+  #app {
+    display: block;
+    height: auto;
+  }
+  #topbar,
+  #toolbar,
+  #sidebar,
+  #peek,
+  #outline,
+  .resizer,
+  #statusbar,
+  #findbar-host,
+  #welcome,
+  #drop-overlay,
+  #toast,
+  .doc-banner,
+  .doc-editor,
+  .doc-splitter,
+  .doc-root:not(.active),
+  #docs > :not(.doc-root) {
+    display: none !important;
+  }
+  #workspace,
+  #center,
+  #docs,
+  .doc-root.active,
+  .doc-root.active .doc-body,
+  .doc-root.active .doc-view {
+    display: block;
+    position: static;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    visibility: visible !important;
+    content-visibility: visible;
+    border: none;
+  }
+  .doc-view.loading::before {
+    content: none;
+  }
+  .mdv-chunk {
+    content-visibility: visible;
+  }
+
+  /* the page margins replace the reading column's padding */
+  .markdown-body {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* paper cannot scroll sideways: long code lines wrap instead of being cut off */
+  .markdown-body pre,
+  .markdown-body pre code {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* reading aids that mean nothing on paper */
+  .markdown-body .mdv-target,
+  .markdown-body .mdv-flash,
+  .chat-view section.mdv-msg.mdv-target {
+    animation: none;
+    background: none;
+    box-shadow: none;
+  }
+  .chat-view section.mdv-msg.mdv-target .mdv-msg-body {
+    outline: none;
+  }
+  ::highlight(mdv-find),
+  ::highlight(mdv-find-current) {
+    background: none;
+    color: inherit;
+  }
+
+  /* keep things whole across page breaks where they fit on one page */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    break-after: avoid-page;
+    break-inside: avoid;
+  }
+  img,
+  svg,
+  video,
+  figure,
+  pre,
+  blockquote,
+  tr,
+  .katex-display,
+  .mdv-media,
+  .mdv-mermaid-svg,
+  .chat-view section.mdv-msg {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
 }

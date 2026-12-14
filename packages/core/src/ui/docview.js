@@ -2,7 +2,7 @@
 // editing, the source editor instead of it or beside it.
 import { h, fmtSize, nextFrame, pinInView, rafThrottle, toast, caps } from './util.js';
 import { decodeText, renderInto } from './render-client.js';
-import { observeMermaid } from './mermaid-loader.js';
+import { observeMermaid, renderAllMermaid } from './mermaid-loader.js';
 import { applySelfId } from '../render/postprocess.js';
 import { basename } from '../shared/paths.js';
 import { detectEol, eolName } from '../shared/textformat.js';
@@ -193,6 +193,19 @@ export class DocView {
     );
     this.lineEls = [];
     this.applyViewSettings();
+  }
+
+  /**
+   * Get the preview ready to be printed as a whole: the current editor text rendered, and the
+   * diagrams and images that normally wait until they scroll into view loaded now.
+   */
+  async prepareForPrint() {
+    if (this.previewStale && this.editor) await this.renderText(this.editor.getText());
+    await renderAllMermaid(this.article);
+    const imgs = [...this.article.querySelectorAll('img')];
+    for (const img of imgs) if (img.loading === 'lazy') img.loading = 'eager';
+    const settle = Promise.all(imgs.map((img) => (img.complete ? null : img.decode().catch(() => null))));
+    await Promise.race([settle, new Promise((r) => setTimeout(r, 15000))]);
   }
 
   /** Re-render after an on-disk change, keeping the reading position. */

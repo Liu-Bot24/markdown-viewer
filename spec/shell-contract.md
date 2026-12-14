@@ -36,6 +36,7 @@
 | `menu:context` | `[items]` | `string \| null` | 原生右键菜单；`items` 元素为 `{ type: 'separator' }` 或 `{ id, label, enabled? }`；取消返回 `null` |
 | `dialog:ask` | `[{ type?, title?, message, detail?, buttons, defaultId?, cancelId? }]` | `number` | 返回被点击按钮的 0-based 序号（最多 3 个按钮） |
 | `win:close` | `[]` | `true` | 页面处理完未保存文档后请求关闭窗口 |
+| `pdf:export` | `[{ name, dir }]` | `{ ok: true, path } \| { ok: false, code: 'ECANCELED' \| 'EIO', message? }` | 弹出保存对话框（默认文件名 `name`、默认目录 `dir`），再把页面按打印样式（A4）写成 PDF；页面先调用 `prepareForPrint()` 载入全部图片和图表 |
 | `edit:native` | `['cut' \| 'copy' \| 'paste']` | `boolean` | 剪切/复制/粘贴 |
 | `zoom:step` | `[-1 \| 0 \| 1]` | `number` | 按档位 `[0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]` 调整并持久化，发出 `menu` 事件 `zoom-changed` |
 | `zoom:get` | `[]` | `number` | 返回当前缩放系数 |

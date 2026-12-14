@@ -90,7 +90,20 @@ enum Smoke {
                    let png = rep.representation(using: .png, properties: [:]) {
                     try? png.write(to: dirURL.appendingPathComponent("shot.png"))
                 }
-                onDone()
+                // MDV_SMOKE_PDF: also export the active document, as "Export as PDF" does after its dialog.
+                guard let pdf = ProcessInfo.processInfo.environment["MDV_SMOKE_PDF"], !pdf.isEmpty else {
+                    onDone()
+                    return
+                }
+                let prep = "await window.__mdvApp.activeView.prepareForPrint(); return true;"
+                webView.callAsyncJavaScript(prep, arguments: [:], in: nil, in: .page) { _ in
+                    PdfExport.write(webView: webView, to: URL(fileURLWithPath: pdf)) { err in
+                        if let err = err {
+                            try? err.data(using: .utf8)?.write(to: dirURL.appendingPathComponent("pdf-error.txt"))
+                        }
+                        onDone()
+                    }
+                }
             }
         }
     }

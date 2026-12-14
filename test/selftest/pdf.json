@@ -1,0 +1,13 @@
+{
+  "outDir": "test/output/selftest-pdf",
+  "steps": [
+    { "name": "gfm-open", "do": "open", "path": "${fixtures}\\gfm\\02-gfm.md", "expect": { "view.error": null } },
+    { "name": "gfm-pdf", "do": "exportPdf", "path": "${root}\\test\\output\\selftest-pdf\\gfm.pdf", "expect": { "ok": true, "head": "%PDF-" } },
+    { "name": "mermaid-open", "do": "open", "path": "${fixtures}\\gfm\\03-code-math-mermaid.md", "expect": { "view.error": null } },
+    { "name": "mermaid-pdf", "do": "exportPdf", "path": "${root}\\test\\output\\selftest-pdf\\code-math-mermaid.pdf", "expect": { "ok": true, "head": "%PDF-" } },
+    { "name": "images-open", "do": "open", "path": "${fixtures}\\gfm\\06-images-links.md", "expect": { "view.error": null } },
+    { "name": "images-pdf", "do": "exportPdf", "path": "${root}\\test\\output\\selftest-pdf\\images.pdf", "expect": { "ok": true, "head": "%PDF-" } },
+    { "name": "chat-open", "do": "open", "path": "${fixtures}\\wechat\\聊天记录归档\\01_个人私聊\\测试 联系人🍎\\聊天记录\\2026-09_001.md", "expect": { "view.chatView": true, "view.meta.messages": 12 } },
+    { "name": "chat-pdf", "do": "exportPdf", "path": "${root}\\test\\output\\selftest-pdf\\chat.pdf", "expect": { "ok": true, "head": "%PDF-" } }
+  ]
+}

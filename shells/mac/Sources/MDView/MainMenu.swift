@@ -58,6 +58,7 @@ final class MainMenuBuilder: NSObject {
 
         fileMenu.addItem(.separator())
         fileMenu.addItem(cmdItem("保存", cmd: "save", key: "s", mods: [.command]))
+        fileMenu.addItem(cmdItem("导出为 PDF…", cmd: "export-pdf", key: "p", mods: [.command]))
         fileMenu.addItem(.separator())
         fileMenu.addItem(cmdItem("重新载入", cmd: "reload", key: "r", mods: [.command]))
         fileMenu.addItem(cmdItem("关闭标签页", cmd: "close-tab", key: "w", mods: [.command]))

@@ -1,6 +1,7 @@
 // End-to-end self-test runner for Windows Tauri 2 (mirrors src/main/selftest.js).
 // Uses WebView2's Chrome DevTools Protocol (ICoreWebView2::CallDevToolsProtocolMethod)
 // to execute JS promises, dispatch real keyboard/mouse events, and capture PNG screenshots.
+use crate::cdp::cdp_call;
 use crate::{send_menu, window};
 use base64::Engine;
 use serde_json::{json, Map, Value};
@@ -8,68 +9,8 @@ use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, LogicalSize, Manager, WebviewWindow, Wry};
-
-fn cdp_call(win: &WebviewWindow<Wry>, method: &str, params: &Value) -> Result<Value, String> {
-    let params_str = serde_json::to_string(params).map_err(|e| e.to_string())?;
-    let method_owned = method.to_string();
-    let (tx, rx) = mpsc::channel::<Result<String, String>>();
-
-    win.with_webview(move |webview| {
-        #[cfg(windows)]
-        unsafe {
-            use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
-            use windows_core::PCWSTR;
-
-            let w_method: Vec<u16> = method_owned
-                .encode_utf16()
-                .chain(std::iter::once(0))
-                .collect();
-            let w_params: Vec<u16> = params_str
-                .encode_utf16()
-                .chain(std::iter::once(0))
-                .collect();
-
-            let tx_cb = tx.clone();
-            let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
-                move |hr: windows_core::Result<()>, result_json: String| {
-                    let res = match hr {
-                        Ok(()) => Ok(result_json),
-                        Err(e) => Err(format!("CDP {} error: {}", method_owned, e)),
-                    };
-                    let _ = tx_cb.send(res);
-                    Ok(())
-                },
-            ));
-
-            match webview.controller().CoreWebView2() {
-                Ok(core) => {
-                    if let Err(e) = core.CallDevToolsProtocolMethod(
-                        PCWSTR(w_method.as_ptr()),
-                        PCWSTR(w_params.as_ptr()),
-                        &handler,
-                    ) {
-                        let _ = tx.send(Err(format!("CallDevToolsProtocolMethod failed: {}", e)));
-                    }
-                }
-                Err(e) => {
-                    let _ = tx.send(Err(format!("CoreWebView2 unavailable: {}", e)));
-                }
-            }
-        }
-    })
-    .map_err(|e| format!("with_webview failed: {}", e))?;
-
-    let raw = rx
-        .recv_timeout(Duration::from_secs(65))
-        .map_err(|_| format!("CDP {} timed out", method))??;
-    if raw.trim().is_empty() {
-        return Ok(json!({}));
-    }
-    serde_json::from_str(&raw).map_err(|e| format!("CDP {} invalid json: {} ({})", method, e, raw))
-}
 
 fn eval_js(win: &WebviewWindow<Wry>, expr: &str, await_promise: bool, timeout_ms: u64) -> Result<Value, String> {
     let wrapped = if await_promise {
@@ -602,6 +543,17 @@ fn run_spec(app: &AppHandle<Wry>, spec_path: &str, user_data_dir: &Path) -> Resu
             .unwrap_or_else(|e| json!({ "error": e })),
 
             "mouse" => dispatch_mouse(&win, &step).unwrap_or_else(|e| json!({ "error": e })),
+
+            // The PDF export without its save dialog: the page's own preparation, then the print.
+            "exportPdf" => (|| -> Result<Value, String> {
+                let p = step["path"].as_str().ok_or("exportPdf missing path")?;
+                eval_js(&win, "window.__mdvApp.activeView.prepareForPrint().then(() => true)", true, 30_000)?;
+                crate::pdf::print_to_file(&win, Path::new(p))?;
+                let size = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+                let head = fs::read(p).map(|b| String::from_utf8_lossy(&b[..b.len().min(5)]).into_owned()).unwrap_or_default();
+                Ok(json!({ "ok": true, "size": size, "head": head }))
+            })()
+            .unwrap_or_else(|e| json!({ "error": e })),
 
             "closeWindow" => {
                 let _ = win.close();
